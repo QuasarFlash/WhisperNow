@@ -21,10 +21,14 @@ pub(crate) fn forward_events(
                     Published::Event(event) => {
                         if let EventPayload::StateChanged { state } = &event {
                             observe(&app, &mut overlay, state, &mut shortcuts_enabled);
+                            crate::floating_pill::observe_state(&app, state);
                         }
                         emit(&app, EVENT, event);
                     }
-                    Published::Level(level) => emit(&app, AUDIO_LEVEL_EVENT, level),
+                    Published::Level(level) => {
+                        crate::floating_pill::observe_level(&app, level);
+                        emit(&app, AUDIO_LEVEL_EVENT, level);
+                    }
                 }
             }
         })

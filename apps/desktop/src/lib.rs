@@ -1,5 +1,6 @@
 mod activation;
 mod autostart;
+mod floating_pill;
 mod gateway;
 #[cfg(target_os = "linux")]
 mod input_helper;
@@ -138,6 +139,10 @@ pub fn run() {
         updater_plugin = updater_plugin.pubkey(public_key);
     }
     let builder = tauri::Builder::default()
+        .register_uri_scheme_protocol(
+            floating_pill::PROTOCOL_SCHEME,
+            floating_pill::handle_protocol,
+        )
         // The single-instance plugin must be registered first so no other plugin performs
         // duplicate side effects in a secondary process.
         .plugin(tauri_plugin_single_instance::init(
@@ -279,6 +284,9 @@ fn setup(app: &mut tauri::App, startup: Startup) -> Result<(), Box<dyn std::erro
     }
     forward_events(app.handle().clone(), overlay, event_receiver)?;
     app.state::<Gateway>().backend.state.publish();
+    if let Err(error) = floating_pill::attach(app) {
+        tracing::warn!(%error, "floating pill could not be started");
+    }
     spawn_persisted_shortcut_registration(app.handle().clone());
     spawn_shortcut_dispatch(app.handle().clone(), shortcut_receiver);
     Ok(())
@@ -330,6 +338,9 @@ fn spawn_shortcut_dispatch(
 }
 
 fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
+    if floating_pill::handle_window_event(window, event) {
+        return;
+    }
     let tauri::WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
@@ -383,6 +394,7 @@ fn on_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
         return;
     }
     hide_recording_bar(app);
+    floating_pill::hide_pill(app);
     hide_settings_window(app);
     let cleanup_app = app.clone();
     let watchdog_app = app.clone();
@@ -490,6 +502,9 @@ fn handle_tray_action(app: &tauri::AppHandle, action: TrayAction) {
         TrayAction::TogglePause => {
             let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || toggle_pause(&app.state::<Gateway>()));
+        }
+        TrayAction::ToggleFloatingPill => {
+            floating_pill::toggle_visible(app);
         }
         // The exit handler owns shutdown admission; a quit during shutdown is ignored there.
         TrayAction::Quit => app.exit(0),

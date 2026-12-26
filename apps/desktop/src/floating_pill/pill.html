@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhisperNow Floating Pill</title>
+  <link rel="stylesheet" href="/pill.css" />
+</head>
+<body>
+  <div id="root" class="wrap size-medium phase-idle">
+    <div id="pill" class="pill" role="region" aria-label="WhisperNow floating dictation pill">
+      <button id="gripBtn" class="icon-btn grip" type="button" title="Drag pill anywhere" aria-label="Drag pill">
+        <svg viewBox="0 0 12 16" aria-hidden="true">
+          <circle cx="3.5" cy="3.5" r="1.2" />
+          <circle cx="8.5" cy="3.5" r="1.2" />
+          <circle cx="3.5" cy="8" r="1.2" />
+          <circle cx="8.5" cy="8" r="1.2" />
+          <circle cx="3.5" cy="12.5" r="1.2" />
+          <circle cx="8.5" cy="12.5" r="1.2" />
+        </svg>
+      </button>
+
+      <button id="toggleBtn" class="main-btn" type="button" title="Click to start / stop dictation (drag to move)">
+        <span class="dot-wrap" aria-hidden="true">
+          <span class="dot"></span>
+          <span class="spinner"></span>
+        </span>
+        <span id="statusText" class="status">Click to talk</span>
+        <svg id="meter" class="meter" viewBox="0 0 38 18" aria-hidden="true">
+          <rect x="0" y="7" width="2.6" height="4" rx="1.3" />
+          <rect x="5" y="6" width="2.6" height="6" rx="1.3" />
+          <rect x="10" y="5" width="2.6" height="8" rx="1.3" />
+          <rect x="15" y="4" width="2.6" height="10" rx="1.3" />
+          <rect x="20" y="5" width="2.6" height="8" rx="1.3" />
+          <rect x="25" y="6" width="2.6" height="6" rx="1.3" />
+          <rect x="30" y="7" width="2.6" height="4" rx="1.3" />
+        </svg>
+        <span id="elapsedText" class="elapsed"></span>
+      </button>
+
+      <button id="cancelBtn" class="icon-btn cancel hidden" type="button" title="Cancel" aria-label="Cancel">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </button>
+
+      <button id="menuBtn" class="icon-btn menu-trigger" type="button" title="Pill size &amp; options" aria-label="Pill options">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="3.5" cy="8" r="1.3" />
+          <circle cx="8" cy="8" r="1.3" />
+          <circle cx="12.5" cy="8" r="1.3" />
+        </svg>
+      </button>
+    </div>
+
+    <div id="menuPanel" class="menu hidden" role="menu">
+      <div class="menu-row">
+        <span class="menu-label">Pill Size</span>
+        <div class="seg" role="group" aria-label="Pill size">
+          <button type="button" data-size="small">S</button>
+          <button type="button" data-size="medium">M</button>
+          <button type="button" data-size="large">L</button>
+        </div>
+      </div>
+      <button id="optClick" class="menu-item" type="button">
+        <span>Mouse click start/stop</span>
+        <span class="badge" id="badgeClick">ON</span>
+      </button>
+      <button id="optIdle" class="menu-item" type="button">
+        <span>Stay visible when idle</span>
+        <span class="badge" id="badgeIdle">ON</span>
+      </button>
+      <div class="menu-sep"></div>
+      <div class="menu-grid">
+        <button id="actReset" class="menu-item compact" type="button">Reset Pos</button>
+        <button id="actSettings" class="menu-item compact" type="button">Settings</button>
+        <button id="actHide" class="menu-item compact danger" type="button">Hide</button>
+      </div>
+    </div>
+  </div>
+  <script src="/pill.js"></script>
+</body>
+</html>
