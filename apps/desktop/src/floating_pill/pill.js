@@ -40,6 +40,10 @@
       .catch(() => {});
   }
 
+  function send(path, body) {
+    void post(path, body);
+  }
+
   function formatElapsed(ms) {
     const sec = Math.max(0, Math.floor((ms || 0) / 1000));
     const m = Math.floor(sec / 60);
@@ -118,7 +122,7 @@
     gripBtn.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
-      post('/api/drag');
+      send('/api/drag');
     });
   }
 
@@ -143,7 +147,7 @@
       if (dist >= 5) {
         dragged = true;
         tracking = false;
-        post('/api/drag');
+        send('/api/drag');
       }
     });
 
@@ -157,63 +161,62 @@
         dragged = false;
         return;
       }
-      post('/api/toggle');
+      send('/api/toggle');
     });
   }
 
   if (cancelBtn) {
     cancelBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      post('/api/cancel');
+      send('/api/cancel');
     });
   }
 
   if (menuBtn) {
     menuBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      post('/api/menu', { open: !state.menu_open });
+      send('/api/menu', { open: !state.menu_open });
     });
   }
 
   document.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    post('/api/menu', { open: !state.menu_open });
+    send('/api/menu', { open: !state.menu_open });
   });
 
   for (const btn of sizeButtons) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      post('/api/size', { size: btn.dataset.size });
+      send('/api/size', { size: btn.dataset.size });
     });
   }
 
   const optClick = document.getElementById('optClick');
   if (optClick) {
     optClick.addEventListener('click', () => {
-      post('/api/options', { click_to_toggle: !state.click_to_toggle });
+      send('/api/options', { click_to_toggle: !state.click_to_toggle });
     });
   }
 
   const optIdle = document.getElementById('optIdle');
   if (optIdle) {
     optIdle.addEventListener('click', () => {
-      post('/api/options', { show_when_idle: !state.show_when_idle });
+      send('/api/options', { show_when_idle: !state.show_when_idle });
     });
   }
 
   const actReset = document.getElementById('actReset');
-  if (actReset) actReset.addEventListener('click', () => post('/api/reset-position'));
+  if (actReset) actReset.addEventListener('click', () => send('/api/reset-position'));
 
   const actSettings = document.getElementById('actSettings');
   if (actSettings) {
     actSettings.addEventListener('click', () => {
-      post('/api/menu', { open: false });
-      post('/api/open-settings');
+      void post('/api/menu', { open: false }).then(() => post('/api/open-settings'));
     });
   }
 
   const actHide = document.getElementById('actHide');
-  if (actHide) actHide.addEventListener('click', () => post('/api/hide'));
+  if (actHide) actHide.addEventListener('click', () => send('/api/hide'));
 
   window.__wnPill = {
     onState: render,

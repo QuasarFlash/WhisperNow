@@ -174,7 +174,7 @@ pub fn attach(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let initial_size = controller.snapshot().size.logical_size();
     let window =
         WebviewWindowBuilder::new(app, FLOATING_PILL_WINDOW, WebviewUrl::CustomProtocol(url))
-            .title("WhisperNow Floating Pill")
+            .title("WhisperNow Pill — Floating Pill")
             .inner_size(initial_size.0, initial_size.1)
             .decorations(false)
             .transparent(true)
