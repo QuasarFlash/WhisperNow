@@ -50,8 +50,8 @@ impl PillSize {
     #[must_use]
     pub const fn menu_logical_size(self) -> (f64, f64) {
         let (w, h) = self.logical_size_for(true);
-        let min_w = if w < 252.0 { 252.0 } else { w };
-        (min_w, h + 256.0)
+        let min_w = if w < 260.0 { 260.0 } else { w };
+        (min_w, h + 292.0)
     }
 }
 

@@ -234,12 +234,22 @@
   const actReset = document.getElementById('actReset');
   if (actReset) actReset.addEventListener('click', () => send('/api/reset-position'));
 
+  const actProviders = document.getElementById('actProviders');
+  if (actProviders) {
+    actProviders.addEventListener('click', () => {
+      void post('/api/menu', { open: false }).then(() => post('/api/open-providers'));
+    });
+  }
+
   const actLogs = document.getElementById('actLogs');
   if (actLogs) {
     actLogs.addEventListener('click', () => {
       void post('/api/menu', { open: false }).then(() => post('/api/open-logs'));
     });
   }
+
+  const actRestart = document.getElementById('actRestart');
+  if (actRestart) actRestart.addEventListener('click', () => send('/api/restart'));
 
   const actSettings = document.getElementById('actSettings');
   if (actSettings) {

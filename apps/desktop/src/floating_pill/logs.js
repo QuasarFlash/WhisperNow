@@ -145,6 +145,20 @@
     });
   }
 
+  const providersBtn = document.getElementById('providersBtn');
+  if (providersBtn) {
+    providersBtn.addEventListener('click', () => {
+      void fetch('/api/open-providers', { method: 'POST' });
+    });
+  }
+
+  const restartBtn = document.getElementById('restartBtn');
+  if (restartBtn) {
+    restartBtn.addEventListener('click', () => {
+      void fetch('/api/restart', { method: 'POST' });
+    });
+  }
+
   void fetchLogs(true);
   setInterval(() => {
     if (!paused && document.visibilityState === 'visible') {

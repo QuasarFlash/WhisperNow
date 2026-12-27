@@ -17,11 +17,13 @@ pub(crate) enum TrayAction {
     TogglePause,
     ToggleFloatingPill,
     OpenLogs,
+    OpenProviders,
+    Restart,
     Quit,
 }
 
 impl TrayAction {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 10] = [
         Self::Settings,
         Self::CheckForUpdates,
         Self::CopyLastTranscript,
@@ -29,6 +31,8 @@ impl TrayAction {
         Self::TogglePause,
         Self::ToggleFloatingPill,
         Self::OpenLogs,
+        Self::OpenProviders,
+        Self::Restart,
         Self::Quit,
     ];
 
@@ -41,6 +45,8 @@ impl TrayAction {
             Self::TogglePause => "tray-pause",
             Self::ToggleFloatingPill => "tray-floating-pill",
             Self::OpenLogs => "tray-open-logs",
+            Self::OpenProviders => "tray-open-providers",
+            Self::Restart => "tray-restart",
             Self::Quit => "tray-quit",
         }
     }
@@ -278,8 +284,10 @@ impl TrayController {
             true,
         )?;
         let open_logs = item(TrayAction::OpenLogs, "Active Logs", true)?;
+        let open_providers = item(TrayAction::OpenProviders, "Models & Providers", true)?;
         let settings = item(TrayAction::Settings, "Open WhisperNow", true)?;
         let check_updates = item(TrayAction::CheckForUpdates, "Check for Updates", true)?;
+        let restart = item(TrayAction::Restart, "Restart WhisperNow", true)?;
         let quit = item(TrayAction::Quit, "Quit WhisperNow", true)?;
         let menu = Menu::with_items(
             app,
@@ -290,11 +298,13 @@ impl TrayController {
                 &cancel,
                 &pause,
                 &toggle_pill,
+                &open_providers,
                 &open_logs,
                 &PredefinedMenuItem::separator(app)?,
                 &settings,
                 &check_updates,
                 &PredefinedMenuItem::separator(app)?,
+                &restart,
                 &quit,
             ],
         )?;

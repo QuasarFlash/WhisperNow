@@ -14,10 +14,12 @@ use crate::overlay::{MonitorArea, monitor_areas};
 use super::{
     FilePillConfigStore, FloatingPillController, PillDictationPort, PillSize, PillSnapshot,
     PillWindowHost,
+    providers::{FileProviderStore, ModelProvider, ProviderRegistry, ReqwestProviderProbe},
 };
 
 pub const FLOATING_PILL_WINDOW: &str = "floating-pill";
 pub const LOGS_WINDOW: &str = "pill-logs";
+pub const PROVIDERS_WINDOW: &str = "pill-providers";
 pub const PROTOCOL_SCHEME: &str = "wnpill";
 
 const PILL_HTML: &str = include_str!("pill.html");
@@ -26,6 +28,9 @@ const PILL_JS: &str = include_str!("pill.js");
 const LOGS_HTML: &str = include_str!("logs.html");
 const LOGS_CSS: &str = include_str!("logs.css");
 const LOGS_JS: &str = include_str!("logs.js");
+const PROVIDERS_HTML: &str = include_str!("providers.html");
+const PROVIDERS_CSS: &str = include_str!("providers.css");
+const PROVIDERS_JS: &str = include_str!("providers.js");
 
 const PILL_CSP: &str =
     "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'";
@@ -173,6 +178,12 @@ pub fn attach(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     super::logs::global_buffer().set_enabled(controller.logging_enabled());
     app.manage(Arc::clone(&controller));
 
+    let provider_registry = Arc::new(ProviderRegistry::new(
+        Arc::new(FileProviderStore::new(&data_dir)),
+        Arc::new(ReqwestProviderProbe),
+    ));
+    app.manage(provider_registry);
+
     let url = format!("{PROTOCOL_SCHEME}://localhost/")
         .parse()
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
@@ -229,6 +240,39 @@ pub fn hide_logs(app: &tauri::AppHandle) {
     crate::hide_window(app, LOGS_WINDOW);
 }
 
+pub fn hide_providers(app: &tauri::AppHandle) {
+    crate::hide_window(app, PROVIDERS_WINDOW);
+}
+
+/// Opens (or focuses) the modular DI Models & Providers manager window.
+pub fn open_providers<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    let app_owned = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(existing) = app_owned.get_webview_window(PROVIDERS_WINDOW) {
+            let _ = existing.show();
+            let _ = existing.set_focus();
+            return;
+        }
+        let Ok(url) = format!("{PROTOCOL_SCHEME}://localhost/providers").parse() else {
+            return;
+        };
+        let built = WebviewWindowBuilder::new(
+            &app_owned,
+            PROVIDERS_WINDOW,
+            WebviewUrl::CustomProtocol(url),
+        )
+        .title("WhisperNow Pill — Models & Providers")
+        .inner_size(900.0, 620.0)
+        .min_inner_size(680.0, 440.0)
+        .center()
+        .resizable(true)
+        .build();
+        if let Err(error) = built {
+            tracing::warn!(%error, "providers window could not be opened");
+        }
+    });
+}
+
 /// Opens (or focuses) the lightweight Active Logs viewer window on demand.
 /// Zero polling runs while this window is hidden or closed.
 pub fn open_logs<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
@@ -257,7 +301,7 @@ pub fn open_logs<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 }
 
 pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) -> bool {
-    if window.label() == LOGS_WINDOW {
+    if matches!(window.label(), LOGS_WINDOW | PROVIDERS_WINDOW) {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             let _ = window.hide();
@@ -322,6 +366,22 @@ struct LogToggleBody {
     enabled: bool,
 }
 
+#[derive(Deserialize)]
+struct IdBody {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct ActivateBody {
+    id: String,
+    model: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ImportBody {
+    json: String,
+}
+
 fn parse_query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
     query.split('&').find_map(|pair| {
         let (k, v) = pair.split_once('=')?;
@@ -364,6 +424,25 @@ fn handle_get<R: tauri::Runtime>(
         "/logs" => static_response("text/html; charset=utf-8", LOGS_HTML.as_bytes()),
         "/logs.css" => static_response("text/css; charset=utf-8", LOGS_CSS.as_bytes()),
         "/logs.js" => static_response("application/javascript; charset=utf-8", LOGS_JS.as_bytes()),
+        "/providers" => static_response("text/html; charset=utf-8", PROVIDERS_HTML.as_bytes()),
+        "/providers.css" => static_response("text/css; charset=utf-8", PROVIDERS_CSS.as_bytes()),
+        "/providers.js" => static_response(
+            "application/javascript; charset=utf-8",
+            PROVIDERS_JS.as_bytes(),
+        ),
+        "/api/providers" => {
+            let Some(reg) = app.try_state::<Arc<ProviderRegistry>>() else {
+                return json_response(StatusCode::SERVICE_UNAVAILABLE, r#"{"error":"not_ready"}"#);
+            };
+            let body = serde_json::to_string(&reg.view()).unwrap_or_else(|_| "{}".to_owned());
+            json_response(StatusCode::OK, &body)
+        }
+        "/api/providers/export" => {
+            let Some(reg) = app.try_state::<Arc<ProviderRegistry>>() else {
+                return json_response(StatusCode::SERVICE_UNAVAILABLE, r#"{"error":"not_ready"}"#);
+            };
+            json_response(StatusCode::OK, &reg.export_redacted_json())
+        }
         "/api/logs" => {
             let min_level =
                 parse_query_param(query, "level").and_then(super::logs::LogLevel::parse);
@@ -452,6 +531,20 @@ fn handle_post<R: tauri::Runtime>(
         "/api/open-logs" => {
             open_logs(app);
         }
+        "/api/open-providers" => {
+            open_providers(app);
+        }
+        "/api/restart" => {
+            tracing::info!("restart requested from pill UI");
+            app.request_restart();
+        }
+        "/api/providers/save"
+        | "/api/providers/delete"
+        | "/api/providers/activate"
+        | "/api/providers/test"
+        | "/api/providers/import" => {
+            return handle_provider_post(app, path, body);
+        }
         "/api/logs/toggle" => {
             if let Ok(req) = serde_json::from_slice::<LogToggleBody>(body) {
                 ctrl.set_logging_enabled(req.enabled);
@@ -471,6 +564,73 @@ fn handle_post<R: tauri::Runtime>(
 
     let snap = serde_json::to_string(&ctrl.snapshot()).unwrap_or_else(|_| "{}".to_owned());
     json_response(StatusCode::OK, &snap)
+}
+
+fn handle_provider_post<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    path: &str,
+    body: &[u8],
+) -> Response<Vec<u8>> {
+    let Some(reg) = app.try_state::<Arc<ProviderRegistry>>() else {
+        return json_response(StatusCode::SERVICE_UNAVAILABLE, r#"{"error":"not_ready"}"#);
+    };
+    let to_err = |msg: &str| {
+        let s = serde_json::json!({ "error": msg }).to_string();
+        json_response(StatusCode::BAD_REQUEST, &s)
+    };
+    match path {
+        "/api/providers/save" => match serde_json::from_slice::<ModelProvider>(body) {
+            Ok(p) => match reg.upsert(p) {
+                Ok(view) => json_response(
+                    StatusCode::OK,
+                    &serde_json::to_string(&view).unwrap_or_else(|_| "{}".to_owned()),
+                ),
+                Err(e) => to_err(e),
+            },
+            Err(_) => to_err("Invalid provider payload"),
+        },
+        "/api/providers/delete" => match serde_json::from_slice::<IdBody>(body) {
+            Ok(req) => match reg.remove(&req.id) {
+                Ok(view) => json_response(
+                    StatusCode::OK,
+                    &serde_json::to_string(&view).unwrap_or_else(|_| "{}".to_owned()),
+                ),
+                Err(e) => to_err(e),
+            },
+            Err(_) => to_err("Invalid id payload"),
+        },
+        "/api/providers/activate" => match serde_json::from_slice::<ActivateBody>(body) {
+            Ok(req) => match reg.set_active(&req.id, req.model.as_deref().unwrap_or("")) {
+                Ok(view) => json_response(
+                    StatusCode::OK,
+                    &serde_json::to_string(&view).unwrap_or_else(|_| "{}".to_owned()),
+                ),
+                Err(e) => to_err(e),
+            },
+            Err(_) => to_err("Invalid activate payload"),
+        },
+        "/api/providers/test" => match serde_json::from_slice::<IdBody>(body) {
+            Ok(req) => match reg.test_provider(&req.id) {
+                Ok(res) => json_response(
+                    StatusCode::OK,
+                    &serde_json::to_string(&res).unwrap_or_else(|_| "{}".to_owned()),
+                ),
+                Err(e) => to_err(e),
+            },
+            Err(_) => to_err("Invalid test payload"),
+        },
+        "/api/providers/import" => match serde_json::from_slice::<ImportBody>(body) {
+            Ok(req) => match reg.import_json(&req.json) {
+                Ok(view) => json_response(
+                    StatusCode::OK,
+                    &serde_json::to_string(&view).unwrap_or_else(|_| "{}".to_owned()),
+                ),
+                Err(e) => to_err(e),
+            },
+            Err(_) => to_err("Invalid import payload"),
+        },
+        _ => json_response(StatusCode::NOT_FOUND, r#"{"error":"not_found"}"#),
+    }
 }
 
 fn static_response(content_type: &str, bytes: &[u8]) -> Response<Vec<u8>> {

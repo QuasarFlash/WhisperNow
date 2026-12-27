@@ -48,7 +48,8 @@ impl Backend {
         let wayland_token_path = native_wayland.then(|| paths.wayland_remote_desktop_token_file());
         let output = Arc::new(Output::native(wayland_token_path));
         let audio: Arc<dyn AudioInput> = Arc::new(CpalAudioInput::new());
-        let persistence = Arc::new(SettingsStore::new(paths.clone()));
+        let settings_paths = companion_settings_paths(&paths);
+        let persistence = Arc::new(SettingsStore::new(settings_paths));
         let SettingsLoad {
             settings: persisted,
             notice: settings_notice,
@@ -119,6 +120,42 @@ impl Backend {
             enable_autostart,
         })
     }
+}
+
+/// Gives companion forks (like `WhisperNow Pill`) their own `settings.json` with a
+/// non-conflicting default shortcut (`Ctrl+Shift+Space`) while still sharing the main
+/// `WhisperNow` `models/` directory so 600+ MB ASR models are never duplicated.
+fn companion_settings_paths(shared: &AppPaths) -> AppPaths {
+    if std::env::var_os("WHISPERNOW_PILL_ISOLATED").is_none() {
+        return shared.clone();
+    }
+    let Some(parent) = shared.config_dir().parent() else {
+        return shared.clone();
+    };
+    let pill_root = parent.join("WhisperNowPill");
+    let target = AppPaths::from_base_dirs(&pill_root, &pill_root);
+    let dest = target.settings_file();
+    if !dest.exists()
+        && let Some(dir) = dest.parent()
+        && std::fs::create_dir_all(dir).is_ok()
+    {
+        let mut seed = std::fs::read_to_string(shared.settings_file())
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .unwrap_or_else(|| serde_json::json!({}));
+        if let Some(obj) = seed.as_object_mut() {
+            obj.insert(
+                "recording_shortcut".to_owned(),
+                serde_json::json!({ "modifiers": ["ctrl", "shift"], "key": "space" }),
+            );
+            obj.insert("setup".to_owned(), serde_json::json!("complete"));
+            obj.insert("start_minimized".to_owned(), serde_json::json!(true));
+        }
+        if let Ok(json) = serde_json::to_string_pretty(&seed) {
+            let _ = std::fs::write(&dest, json);
+        }
+    }
+    target
 }
 
 /// On macOS the libraries sit in the bundle's `Contents/Frameworks/`, where they are signed. A

@@ -10,6 +10,7 @@
 pub mod config;
 pub mod geometry;
 pub mod logs;
+pub mod providers;
 mod tauri_host;
 
 #[cfg(test)]
@@ -24,7 +25,8 @@ pub use config::{FilePillConfigStore, PillConfig, PillConfigStore, PillSize};
 pub use logs::init_logging;
 pub use tauri_host::{
     PROTOCOL_SCHEME, attach, handle_protocol, handle_window_event, hide_logs, hide_pill,
-    observe_level, observe_state, open_logs, suppresses_default_bar, toggle_visible,
+    hide_providers, observe_level, observe_state, open_logs, open_providers,
+    suppresses_default_bar, toggle_visible,
 };
 
 use crate::overlay::MonitorArea;

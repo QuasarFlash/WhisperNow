@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhisperNow Pill — Models &amp; Providers</title>
+  <link rel="stylesheet" href="/providers.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="bar">
+      <div>
+        <h1>Models &amp; Providers</h1>
+        <p id="activeMeta" class="meta">Modular DI registry · custom_providers.json</p>
+      </div>
+      <div class="actions">
+        <button id="exportBtn" class="btn" type="button">Export JSON</button>
+        <button id="importBtn" class="btn" type="button">Import JSON</button>
+        <button id="logsBtn" class="btn" type="button">Active Logs</button>
+        <button id="restartBtn" class="btn warn" type="button">Restart App</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="panel">
+        <div class="panel-head">Configured Providers</div>
+        <div id="statusBanner" class="status hidden"></div>
+        <div id="providerList" class="list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head" id="formTitle">Add / Edit Provider</div>
+        <form id="provForm" class="form">
+          <input type="hidden" id="fId" />
+          <label for="fName">Name</label>
+          <input id="fName" type="text" placeholder="e.g. LiteLLM / LM Studio / Ollama" required />
+
+          <label for="fKind">Provider Type</label>
+          <select id="fKind" aria-label="Provider type">
+            <option value="openai-compat">OpenAI-Compatible (LiteLLM / vLLM / LM Studio)</option>
+            <option value="ollama">Ollama</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="local-gguf">Local GGUF Path</option>
+          </select>
+
+          <label for="fBase">Base URL / Path</label>
+          <input id="fBase" type="text" placeholder="http://127.0.0.1:11434" required />
+
+          <label for="fFallback">Fallback URL (optional)</label>
+          <input id="fFallback" type="text" placeholder="http://100.79.209.85:8110" />
+
+          <label for="fDefault">Default Model</label>
+          <input id="fDefault" type="text" placeholder="llama3.2" />
+
+          <label for="fModels">Models (comma-separated)</label>
+          <input id="fModels" type="text" placeholder="model-a, model-b" />
+
+          <label for="fKey">API Key (leave blank to keep existing)</label>
+          <input id="fKey" type="password" placeholder="Optional secret (never exported)" autocomplete="off" />
+
+          <div class="form-row">
+            <button type="submit" class="btn primary">Save Provider</button>
+            <button type="button" id="resetFormBtn" class="btn">New</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div id="importModal" class="modal hidden" role="dialog" aria-label="Import providers JSON">
+      <div class="modal-card">
+        <div class="panel-head">Import Providers JSON</div>
+        <textarea id="importText" aria-label="Providers JSON content" placeholder="Paste exported custom_providers.json here..."></textarea>
+        <div class="form-row">
+          <button type="button" id="doImportBtn" class="btn primary">Import</button>
+          <button type="button" id="cancelImportBtn" class="btn">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/providers.js"></script>
+</body>
+</html>

@@ -185,6 +185,13 @@ pub fn run() {
         shortcut_receiver,
     };
     let mut context = tauri::generate_context!();
+    if context.config().identifier != "com.whispernow.desktop" {
+        // SAFETY: called before spawning any worker threads.
+        #[expect(unsafe_code, reason = "set_var runs before worker threads start")]
+        unsafe {
+            std::env::set_var("WHISPERNOW_PILL_ISOLATED", "1");
+        }
+    }
     if opaque_windows {
         webkitgtk::make_transparent_windows_opaque(context.config_mut());
     }
@@ -408,6 +415,7 @@ fn on_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
     hide_recording_bar(app);
     floating_pill::hide_pill(app);
     floating_pill::hide_logs(app);
+    floating_pill::hide_providers(app);
     hide_settings_window(app);
     let cleanup_app = app.clone();
     let watchdog_app = app.clone();
@@ -521,6 +529,13 @@ fn handle_tray_action(app: &tauri::AppHandle, action: TrayAction) {
         }
         TrayAction::OpenLogs => {
             floating_pill::open_logs(app);
+        }
+        TrayAction::OpenProviders => {
+            floating_pill::open_providers(app);
+        }
+        TrayAction::Restart => {
+            tracing::info!("restart requested from tray menu");
+            app.request_restart();
         }
         // The exit handler owns shutdown admission; a quit during shutdown is ignored there.
         TrayAction::Quit => app.exit(0),
