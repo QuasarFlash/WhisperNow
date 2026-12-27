@@ -238,6 +238,7 @@ impl Fixture {
             cleanup: Arc::new(AiCleanup {
                 service: Arc::clone(&provider) as Arc<dyn LlmService>,
                 api_keys: Arc::clone(&persistence),
+                custom_providers: None,
             }),
             output: output.clone(),
             engine: Box::new(move || {

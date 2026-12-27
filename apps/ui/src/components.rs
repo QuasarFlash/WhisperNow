@@ -12,6 +12,7 @@ mod actions;
 mod ai_cleanup;
 mod audio;
 mod copy_button;
+mod custom_providers;
 mod data;
 mod general;
 mod history;

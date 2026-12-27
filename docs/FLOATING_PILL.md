@@ -10,6 +10,7 @@ Self-contained, dependency-injected floating dictation pill added on top of `ste
 - **Never steals focus**: Window is created non-focusable (`WS_EX_NOACTIVATE` on Windows) so clicking Start/Stop does not steal keyboard focus from the app you are dictating into.
 - **Live feedback**: Pulsing listening dot, live audio level bars, elapsed timer, Cancel (`×`) button, and processing spinner.
 - **Tray toggle**: Use **Show / Hide Floating Pill** in the system tray menu anytime.
+- **Custom Providers & Routers**: See [`docs/CUSTOM_PROVIDERS.md`](CUSTOM_PROVIDERS.md) for modular RBdebian (`llama-server` / `LiteLLM` / `Bifrost`), Ollama, LM Studio, and HTTPS internet provider routing, inline Settings selection, and redacted JSON import/export.
 
 ## Architecture & Upstream Sync
 
@@ -20,8 +21,10 @@ All logic lives inside `apps/desktop/src/floating_pill/`:
 | `config.rs` | `PillSize`, `PillConfig`, `PillConfigStore` trait, `FilePillConfigStore` (`<app_data_dir>/floating_pill.json`) |
 | `geometry.rs` | Pure DPI-safe default placement, monitor clamping, center-anchored resize math |
 | `mod.rs` | DI `FloatingPillController`, `PillDictationPort` & `PillWindowHost` traits |
-| `tauri_host.rs` | Tauri window adapter & custom `wnpill://` URI scheme serving pill UI + same-origin JSON API |
-| `pill.html` / `pill.css` / `pill.js` | Embedded pill UI (strict CSP, zero changes to `apps/ui`) |
+| `logs.rs` / `logs.*` | Toggleable bounded 200-entry RAM-only Active Logs ring buffer (`0 B` disk) |
+| `providers.rs` / `providers.*` | DI `ProviderRegistry`, `ProviderStore`, `ProviderProbePort`, RBdebian presets, JSON import/export, and `AiCleanup` routing |
+| `tauri_host.rs` | Tauri window adapter & custom `wnpill://` URI scheme serving pill/logs/providers UI + same-origin JSON API |
+| `pill.html` / `pill.css` / `pill.js` | Embedded pill UI (strict CSP) |
 | `tests.rs` | Pure DI unit tests with in-memory fakes |
 
 **Zero edits** were made to:

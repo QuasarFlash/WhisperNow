@@ -476,7 +476,13 @@ impl Worker {
         } = if trigger.is_setup_test() {
             self.parts.settings.setup_test_settings()
         } else {
-            self.parts.settings.recording_settings()
+            let mut rec = self.parts.settings.recording_settings();
+            if self.parts.settings.snapshot().cleanup_enabled
+                && let Some(plan) = self.parts.cleanup.custom_plan_override()
+            {
+                rec.dictation.cleanup = Some(plan);
+            }
+            rec
         };
         let model = installed(self.parts.models.as_ref(), &settings.model_id)?;
         self.next_session += 1;

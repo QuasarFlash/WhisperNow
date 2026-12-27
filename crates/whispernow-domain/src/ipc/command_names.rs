@@ -1,13 +1,17 @@
 //! This file has no imports so the desktop build script can include it with
 //! `#[path]` and generate Tauri's command permissions from this same list.
 
-pub const COMMAND_NAMES: [&str; 42] = [
+pub const COMMAND_NAMES: [&str; 46] = [
     "get_settings",
     "update_settings",
     "set_start_on_login",
     "set_api_key",
     "clear_api_key",
     "list_provider_models",
+    "get_custom_providers",
+    "set_custom_provider_mode",
+    "select_custom_provider",
+    "open_custom_providers",
     "list_audio_devices",
     "test_microphone",
     "list_models",

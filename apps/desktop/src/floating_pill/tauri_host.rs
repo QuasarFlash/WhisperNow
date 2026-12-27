@@ -178,10 +178,14 @@ pub fn attach(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     super::logs::global_buffer().set_enabled(controller.logging_enabled());
     app.manage(Arc::clone(&controller));
 
-    let provider_registry = Arc::new(ProviderRegistry::new(
-        Arc::new(FileProviderStore::new(&data_dir)),
-        Arc::new(ReqwestProviderProbe),
-    ));
+    let provider_registry = if let Some(gateway) = app.try_state::<Gateway>() {
+        Arc::clone(&gateway.backend.providers)
+    } else {
+        Arc::new(ProviderRegistry::new(
+            Arc::new(FileProviderStore::new(&data_dir)),
+            Arc::new(ReqwestProviderProbe),
+        ))
+    };
     app.manage(provider_registry);
 
     let url = format!("{PROTOCOL_SCHEME}://localhost/")
@@ -378,6 +382,11 @@ struct ActivateBody {
 }
 
 #[derive(Deserialize)]
+struct ModeBody {
+    enabled: bool,
+}
+
+#[derive(Deserialize)]
 struct ImportBody {
     json: String,
 }
@@ -541,6 +550,8 @@ fn handle_post<R: tauri::Runtime>(
         "/api/providers/save"
         | "/api/providers/delete"
         | "/api/providers/activate"
+        | "/api/providers/mode"
+        | "/api/providers/presets"
         | "/api/providers/test"
         | "/api/providers/import" => {
             return handle_provider_post(app, path, body);
@@ -609,6 +620,28 @@ fn handle_provider_post<R: tauri::Runtime>(
             },
             Err(_) => to_err("Invalid activate payload"),
         },
+        "/api/providers/mode" => match serde_json::from_slice::<ModeBody>(body) {
+            Ok(req) => {
+                let view = reg.set_use_for_cleanup(req.enabled);
+                if req.enabled
+                    && let Some(gateway) = app.try_state::<Gateway>()
+                {
+                    gateway.backend.local_cleanup.unload();
+                }
+                json_response(
+                    StatusCode::OK,
+                    &serde_json::to_string(&view).unwrap_or_else(|_| "{}".to_owned()),
+                )
+            }
+            Err(_) => to_err("Invalid mode payload"),
+        },
+        "/api/providers/presets" => {
+            let view = reg.merge_default_presets();
+            json_response(
+                StatusCode::OK,
+                &serde_json::to_string(&view).unwrap_or_else(|_| "{}".to_owned()),
+            )
+        }
         "/api/providers/test" => match serde_json::from_slice::<IdBody>(body) {
             Ok(req) => match reg.test_provider(&req.id) {
                 Ok(res) => json_response(

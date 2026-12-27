@@ -247,6 +247,14 @@ textarea {
   border: 1px solid #3f392f;
   border-radius: 10px;
   padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.file-label {
+  font-size: 11px;
+  color: #b3ac9c;
 }
 
 .hidden {

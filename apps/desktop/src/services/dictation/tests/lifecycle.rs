@@ -98,6 +98,12 @@ pub(super) fn test_backend_before_preload(fixture: Fixture) -> (Backend, tempfil
         output: Arc::new(Output::native(None)),
         microphone_access: MicrophoneAccess::default(),
         local_cleanup,
+        providers: Arc::new(crate::floating_pill::providers::ProviderRegistry::new(
+            Arc::new(crate::floating_pill::providers::FileProviderStore::new(
+                fixture.root.path(),
+            )),
+            Arc::new(crate::floating_pill::providers::ReqwestProviderProbe),
+        )),
     };
     (backend, fixture.root)
 }

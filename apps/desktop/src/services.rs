@@ -54,7 +54,8 @@ pub(crate) struct Backend {
     paths: AppPaths,
     pub(crate) output: Arc<Output>,
     microphone_access: MicrophoneAccess,
-    local_cleanup: Arc<LocalCleanupService>,
+    pub(crate) local_cleanup: Arc<LocalCleanupService>,
+    pub(crate) providers: Arc<crate::floating_pill::providers::ProviderRegistry>,
 }
 
 impl Backend {
@@ -108,7 +109,11 @@ impl Backend {
     ) -> Result<SaveSettingsResponse, AppError> {
         let settings = self.settings.update(change, self.audio.as_ref())?;
         if moves_cleanup(change) {
-            follow_cleanup_provider(&self.local_cleanup, &settings.settings);
+            if self.providers.use_for_cleanup() {
+                self.local_cleanup.unload();
+            } else {
+                follow_cleanup_provider(&self.local_cleanup, &settings.settings);
+            }
         }
         let mut warnings = Vec::new();
         if matches!(

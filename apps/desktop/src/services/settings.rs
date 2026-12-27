@@ -302,6 +302,7 @@ fn cleanup_plan(settings: &Settings) -> Option<CleanupPlan> {
     settings.active_cleanup_target().map(|target| CleanupPlan {
         key_saved: settings.api_keys.contains(&settings.llm_provider),
         target,
+        use_custom: false,
     })
 }
 

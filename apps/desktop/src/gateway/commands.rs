@@ -1,8 +1,9 @@
 use whispernow_domain::AppError;
 use whispernow_domain::ipc::{
-    AppState, AudioDevice, ClearDataResult, DataLocation, EventPayload, MainWindowSection,
-    MicrophoneTestResponse, ModelSummary, PermissionKind, PermissionsResponse,
-    SaveSettingsResponse, SetApiKeyRequest, SettingsView,
+    AppState, AudioDevice, ClearDataResult, CustomProviderCatalogSummary, DataLocation,
+    EventPayload, MainWindowSection, MicrophoneTestResponse, ModelSummary, PermissionKind,
+    PermissionsResponse, SaveSettingsResponse, SelectCustomProviderRequest, SetApiKeyRequest,
+    SettingsView,
 };
 use whispernow_domain::{
     EntryId, HistoryPage, HistoryPageRequest, LlmProvider, ModelId, SettingChange, SetupCheckpoint,
@@ -82,6 +83,54 @@ pub(crate) async fn list_provider_models(
     whispernow_platform::list_models(&provider, api_key.as_ref())
         .await
         .map_err(|error| provider_models_error(error, api_key.is_some()))
+}
+
+#[tauri::command]
+pub(crate) async fn get_custom_providers(
+    state: tauri::State<'_, Gateway>,
+) -> Result<CustomProviderCatalogSummary, AppError> {
+    Ok(state.backend.providers.summary())
+}
+
+#[tauri::command]
+pub(crate) async fn set_custom_provider_mode(
+    request: bool,
+    state: tauri::State<'_, Gateway>,
+) -> Result<CustomProviderCatalogSummary, AppError> {
+    state.backend.providers.set_use_for_cleanup(request);
+    if request {
+        state.backend.local_cleanup.unload();
+    }
+    Ok(state.backend.providers.summary())
+}
+
+#[tauri::command]
+pub(crate) async fn select_custom_provider(
+    request: SelectCustomProviderRequest,
+    state: tauri::State<'_, Gateway>,
+) -> Result<CustomProviderCatalogSummary, AppError> {
+    state
+        .backend
+        .providers
+        .set_active(&request.id, &request.model)
+        .map_err(|msg| {
+            AppError::new(
+                whispernow_domain::ErrorCategory::General,
+                "invalid_provider",
+                msg,
+            )
+        })?;
+    if request.enable {
+        state.backend.providers.set_use_for_cleanup(true);
+        state.backend.local_cleanup.unload();
+    }
+    Ok(state.backend.providers.summary())
+}
+
+#[tauri::command]
+pub(crate) async fn open_custom_providers(app: tauri::AppHandle) -> Result<(), AppError> {
+    crate::floating_pill::open_providers(&app);
+    Ok(())
 }
 
 #[tauri::command]

@@ -47,6 +47,38 @@ pub struct SetApiKeyRequest {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CustomProviderOption {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub base_url: String,
+    pub fallback_url: String,
+    pub has_api_key: bool,
+    pub default_model: String,
+    pub models: Vec<String>,
+    pub enabled: bool,
+    pub active: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomProviderCatalogSummary {
+    pub use_for_cleanup: bool,
+    pub active_provider_id: String,
+    pub active_model: String,
+    pub providers: Vec<CustomProviderOption>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelectCustomProviderRequest {
+    pub id: String,
+    pub model: String,
+    pub enable: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AudioDevice {
     pub id: AudioDeviceId,
     pub display_name: String,

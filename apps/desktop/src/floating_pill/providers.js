@@ -2,11 +2,13 @@
   'use strict';
 
   const activeMeta = document.getElementById('activeMeta');
+  const modeToggleBtn = document.getElementById('modeToggleBtn');
   const statusBanner = document.getElementById('statusBanner');
   const providerList = document.getElementById('providerList');
   const provForm = document.getElementById('provForm');
   const formTitle = document.getElementById('formTitle');
   const importModal = document.getElementById('importModal');
+  const importFile = document.getElementById('importFile');
   const importText = document.getElementById('importText');
 
   const fId = document.getElementById('fId');
@@ -18,7 +20,7 @@
   const fModels = document.getElementById('fModels');
   const fKey = document.getElementById('fKey');
 
-  let catalog = { active_provider_id: '', active_model: '', providers: [] };
+  let catalog = { use_for_cleanup: false, active_provider_id: '', active_model: '', providers: [] };
 
   function showStatus(text, cls) {
     if (!statusBanner) return;
@@ -60,7 +62,12 @@
 
   function render() {
     if (activeMeta) {
-      activeMeta.textContent = `Active: ${catalog.active_provider_id || 'none'} · ${catalog.active_model || 'none'}`;
+      const modeLabel = catalog.use_for_cleanup ? 'Cleanup routing: CUSTOM' : 'Cleanup routing: BUILT-IN';
+      activeMeta.textContent = `${modeLabel} · Active: ${catalog.active_provider_id || 'none'} · ${catalog.active_model || 'none'}`;
+    }
+    if (modeToggleBtn) {
+      modeToggleBtn.textContent = catalog.use_for_cleanup ? 'Route Cleanup: ON' : 'Route Cleanup: OFF';
+      modeToggleBtn.className = catalog.use_for_cleanup ? 'btn active' : 'btn';
     }
     if (!providerList) return;
     providerList.innerHTML = '';
@@ -215,6 +222,52 @@
 
   document.getElementById('resetFormBtn')?.addEventListener('click', clearForm);
 
+  modeToggleBtn?.addEventListener('click', () => {
+    void postJson('/api/providers/mode', { enabled: !catalog.use_for_cleanup }).then(({ ok, data }) => {
+      if (ok) {
+        catalog = data;
+        showStatus(
+          catalog.use_for_cleanup
+            ? 'AI cleanup will now route through the active custom provider (turn on "Use AI cleanup" in Settings).'
+            : 'AI cleanup restored to built-in WhisperNow providers.',
+          'ok'
+        );
+        render();
+      } else {
+        showStatus(data.error || 'Could not update cleanup mode', 'err');
+      }
+    });
+  });
+
+  document.getElementById('presetsBtn')?.addEventListener('click', () => {
+    void postJson('/api/providers/presets', {}).then(({ ok, data }) => {
+      if (ok) {
+        catalog = data;
+        showStatus('Restored missing default presets (RBdebian Llama Router, LiteLLM, Bifrost, Ollama, LM Studio, OpenRouter).', 'ok');
+        render();
+      } else {
+        showStatus(data.error || 'Could not restore presets', 'err');
+      }
+    });
+  });
+
+  document.getElementById('downloadBtn')?.addEventListener('click', () => {
+    void fetch('/api/providers/export')
+      .then((r) => r.text())
+      .then((txt) => {
+        const blob = new Blob([txt], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'custom_providers.json';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showStatus('Downloaded redacted custom_providers.json', 'ok');
+      });
+  });
+
   document.getElementById('exportBtn')?.addEventListener('click', () => {
     void fetch('/api/providers/export')
       .then((r) => r.text())
@@ -225,6 +278,15 @@
           });
         }
       });
+  });
+
+  importFile?.addEventListener('change', () => {
+    const file = importFile.files?.[0];
+    if (!file) return;
+    void file.text().then((txt) => {
+      importText.value = txt;
+      showStatus(`Loaded ${file.name} — click Import to apply`, '');
+    });
   });
 
   document.getElementById('importBtn')?.addEventListener('click', () => {

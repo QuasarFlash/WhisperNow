@@ -59,6 +59,10 @@ registered_commands![
     commands::set_api_key,
     commands::clear_api_key,
     commands::list_provider_models,
+    commands::get_custom_providers,
+    commands::set_custom_provider_mode,
+    commands::select_custom_provider,
+    commands::open_custom_providers,
     commands::list_audio_devices,
     commands::test_microphone,
     commands::list_models,
@@ -225,10 +229,11 @@ fn setup(app: &mut tauri::App, startup: Startup) -> Result<(), Box<dyn std::erro
     let overlay = RecordingOverlay::new(floating_windows);
     let (events, event_receiver) = services::Events::channel();
     let resource_dir = app.path().resource_dir()?;
+    let providers_dir = app.path().app_data_dir()?;
     let Composition {
         backend,
         enable_autostart,
-    } = Backend::compose(events, native_wayland, &resource_dir)
+    } = Backend::compose(events, native_wayland, &resource_dir, &providers_dir)
         .map_err(|error| io::Error::other(format!("desktop setup failed ({})", error.code)))?;
     let tray = TrayController::new(app, backend.output.can_copy())?;
     let settings = backend.settings.snapshot();

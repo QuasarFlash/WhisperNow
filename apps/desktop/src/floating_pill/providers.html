@@ -14,7 +14,10 @@
         <p id="activeMeta" class="meta">Modular DI registry · custom_providers.json</p>
       </div>
       <div class="actions">
-        <button id="exportBtn" class="btn" type="button">Export JSON</button>
+        <button id="modeToggleBtn" class="btn" type="button">Route Cleanup: OFF</button>
+        <button id="presetsBtn" class="btn" type="button">Restore Presets</button>
+        <button id="downloadBtn" class="btn" type="button">Download JSON</button>
+        <button id="exportBtn" class="btn" type="button">Copy JSON</button>
         <button id="importBtn" class="btn" type="button">Import JSON</button>
         <button id="logsBtn" class="btn" type="button">Active Logs</button>
         <button id="restartBtn" class="btn warn" type="button">Restart App</button>
@@ -37,18 +40,19 @@
 
           <label for="fKind">Provider Type</label>
           <select id="fKind" aria-label="Provider type">
-            <option value="openai-compat">OpenAI-Compatible (LiteLLM / vLLM / LM Studio)</option>
+            <option value="openai-compat">OpenAI-Compatible (RBdebian / LiteLLM / Bifrost / vLLM / LM Studio)</option>
             <option value="ollama">Ollama</option>
             <option value="openrouter">OpenRouter</option>
             <option value="anthropic">Anthropic</option>
+            <option value="gemini">Google Gemini</option>
             <option value="local-gguf">Local GGUF Path</option>
           </select>
 
-          <label for="fBase">Base URL / Path</label>
-          <input id="fBase" type="text" placeholder="http://127.0.0.1:11434" required />
+          <label for="fBase">Base URL / Path (HTTPS remotely, HTTP for localhost)</label>
+          <input id="fBase" type="text" placeholder="https://rbdebian.tailc323dd.ts.net:8080/v1" required />
 
           <label for="fFallback">Fallback URL (optional)</label>
-          <input id="fFallback" type="text" placeholder="http://100.79.209.85:8110" />
+          <input id="fFallback" type="text" placeholder="https://rbdebian.tailc323dd.ts.net:4000/v1" />
 
           <label for="fDefault">Default Model</label>
           <input id="fDefault" type="text" placeholder="llama3.2" />
@@ -70,7 +74,9 @@
     <div id="importModal" class="modal hidden" role="dialog" aria-label="Import providers JSON">
       <div class="modal-card">
         <div class="panel-head">Import Providers JSON</div>
-        <textarea id="importText" aria-label="Providers JSON content" placeholder="Paste exported custom_providers.json here..."></textarea>
+        <label for="importFile" class="file-label">Load .json file (optional)</label>
+        <input id="importFile" type="file" accept=".json,application/json" aria-label="Load providers JSON file" />
+        <textarea id="importText" aria-label="Providers JSON content" placeholder="Or paste exported custom_providers.json here..."></textarea>
         <div class="form-row">
           <button type="button" id="doImportBtn" class="btn primary">Import</button>
           <button type="button" id="cancelImportBtn" class="btn">Cancel</button>

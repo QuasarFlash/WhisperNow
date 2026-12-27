@@ -4,7 +4,10 @@
 //! `WhisperNow` `settings.json` stays untouched and future upstream updates rebase cleanly.
 //! Supports adding, editing, deleting, activating, testing, and JSON import/export of
 //! providers and custom model lists across `openai-compat`, `ollama`, `openrouter`,
-//! `anthropic`, and `local-gguf`.
+//! `anthropic`, `gemini`, and `local-gguf`.
+//!
+//! Includes pre-configured `RBdebian` presets (`llama-server` router, `LiteLLM`, `Bifrost`)
+//! alongside local and cloud providers while keeping all built-in `WhisperNow` providers intact.
 
 use std::{
     fs, io,
@@ -14,8 +17,13 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
+use whispernow_domain::{
+    ApiKey, ProviderEndpoint, RemoteCleanupTarget, RemoteProvider,
+    ipc::{CustomProviderCatalogSummary, CustomProviderOption},
+};
 
 pub const PROVIDERS_FILE_NAME: &str = "custom_providers.json";
+pub const CURRENT_SCHEMA_VERSION: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -25,7 +33,22 @@ pub enum ProviderKind {
     Ollama,
     Openrouter,
     Anthropic,
+    Gemini,
     LocalGguf,
+}
+
+impl ProviderKind {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::OpenaiCompat => "openai-compat",
+            Self::Ollama => "ollama",
+            Self::Openrouter => "openrouter",
+            Self::Anthropic => "anthropic",
+            Self::Gemini => "gemini",
+            Self::LocalGguf => "local-gguf",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -77,6 +100,7 @@ pub struct ProviderView {
 #[serde(default)]
 pub struct ProviderCatalog {
     pub schema_version: u32,
+    pub use_for_cleanup: bool,
     pub active_provider_id: String,
     pub active_model: String,
     pub providers: Vec<ModelProvider>,
@@ -85,9 +109,10 @@ pub struct ProviderCatalog {
 impl Default for ProviderCatalog {
     fn default() -> Self {
         Self {
-            schema_version: 1,
-            active_provider_id: "rbdebian-brain".to_owned(),
-            active_model: "Qwen3-VL-8B-Thinking-Heretic".to_owned(),
+            schema_version: CURRENT_SCHEMA_VERSION,
+            use_for_cleanup: false,
+            active_provider_id: "rbdebian-litellm".to_owned(),
+            active_model: "muse-glimmer-30b-stq".to_owned(),
             providers: default_providers(),
         }
     }
@@ -95,6 +120,7 @@ impl Default for ProviderCatalog {
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct CatalogView {
+    pub use_for_cleanup: bool,
     pub active_provider_id: String,
     pub active_model: String,
     pub providers: Vec<ProviderView>,
@@ -113,19 +139,68 @@ pub struct ProbeResult {
 pub fn default_providers() -> Vec<ModelProvider> {
     vec![
         ModelProvider {
-            id: "rbdebian-brain".to_owned(),
-            name: "RBdebian Brain".to_owned(),
+            id: "rbdebian-litellm".to_owned(),
+            name: "RBdebian LiteLLM (Basalt + Local + Cloud)".to_owned(),
             kind: ProviderKind::OpenaiCompat,
-            base_url: "http://192.168.216.110:8110".to_owned(),
-            fallback_url: "http://100.79.209.85:8110".to_owned(),
+            base_url: "https://rbdebian.tailc323dd.ts.net:4000/v1".to_owned(),
+            fallback_url: "https://rbdebian.tailc323dd.ts.net:8080/v1".to_owned(),
             api_key: String::new(),
-            default_model: "Qwen3-VL-8B-Thinking-Heretic".to_owned(),
+            default_model: "muse-glimmer-30b-stq".to_owned(),
             models: vec![
+                "muse-glimmer-30b-stq".to_owned(),
+                "muse-glimmer-30b-abliterated".to_owned(),
+                "swift-qwen4".to_owned(),
+                "qwen4-abliterated".to_owned(),
+                "inkling-2-mini-basalt".to_owned(),
+                "Gemma-4-E4B-Uncensored-Aggressive".to_owned(),
+                "Spark-X2.6-1.7B-Abliterated-Fast-Reasoning".to_owned(),
+                "Nemotron-3.5-Bolt-4B-Fast-Tools-Extraction".to_owned(),
+                "Gemma-4-12B-Standard-Vision-General-Chat".to_owned(),
+                "Gemma4-26B-A4B-QAT-Uncensored-MTP".to_owned(),
                 "Qwen3-VL-8B-Thinking-Heretic".to_owned(),
                 "Cosmos3-Nano-VLM".to_owned(),
-                "Gemma-4-E4B-Uncensored".to_owned(),
+                "gemma-4-12b".to_owned(),
+                "nemotron-3.5-bolt-4b".to_owned(),
+                "spark-x2.6-1.7b-abliterated".to_owned(),
+                "openrouter-free".to_owned(),
+                "default".to_owned(),
             ],
             enabled: true,
+        },
+        ModelProvider {
+            id: "rbdebian-llama".to_owned(),
+            name: "RBdebian Llama Router (On-Demand)".to_owned(),
+            kind: ProviderKind::OpenaiCompat,
+            base_url: "https://rbdebian.tailc323dd.ts.net:8080/v1".to_owned(),
+            fallback_url: String::new(),
+            api_key: String::new(),
+            default_model: "Gemma-4-E4B-Uncensored-Aggressive".to_owned(),
+            models: vec![
+                "Gemma-4-E4B-Uncensored-Aggressive".to_owned(),
+                "Spark-X2.6-1.7B-Abliterated-Fast-Reasoning".to_owned(),
+                "Nemotron-3.5-Bolt-4B-Fast-Tools-Extraction".to_owned(),
+                "Gemma-4-12B-Standard-Vision-General-Chat".to_owned(),
+                "Gemma4-26B-A4B-QAT-Uncensored-MTP".to_owned(),
+                "Qwen3-VL-8B-Thinking-Heretic".to_owned(),
+                "Cosmos3-Nano-VLM".to_owned(),
+                "embeddinggemma-2".to_owned(),
+            ],
+            enabled: true,
+        },
+        ModelProvider {
+            id: "rbdebian-bifrost".to_owned(),
+            name: "RBdebian Bifrost (Failover Router)".to_owned(),
+            kind: ProviderKind::OpenaiCompat,
+            base_url: "http://127.0.0.1:5001/v1".to_owned(),
+            fallback_url: String::new(),
+            api_key: String::new(),
+            default_model: "openrouter/free".to_owned(),
+            models: vec![
+                "openrouter/free".to_owned(),
+                "openrouter:free".to_owned(),
+                "gemma-3-4b-it".to_owned(),
+            ],
+            enabled: false,
         },
         ModelProvider {
             id: "ollama-local".to_owned(),
@@ -240,6 +315,7 @@ impl ProviderProbePort for ReqwestProviderProbe {
         }
         let Ok(client) = reqwest::Client::builder()
             .timeout(Duration::from_secs(4))
+            .redirect(reqwest::redirect::Policy::none())
             .build()
         else {
             return ProbeResult {
@@ -257,11 +333,14 @@ impl ProviderProbePort for ReqwestProviderProbe {
             let started = Instant::now();
             let mut req = client.get(&endpoint);
             if !provider.api_key.is_empty() {
-                if provider.kind == ProviderKind::Anthropic {
-                    req = req.header("x-api-key", &provider.api_key);
-                } else {
-                    req = req.bearer_auth(&provider.api_key);
-                }
+                req = match provider.kind {
+                    ProviderKind::Anthropic => req.header("x-api-key", &provider.api_key),
+                    ProviderKind::Gemini => req.header("x-goog-api-key", &provider.api_key),
+                    ProviderKind::Ollama
+                    | ProviderKind::OpenaiCompat
+                    | ProviderKind::Openrouter
+                    | ProviderKind::LocalGguf => req.bearer_auth(&provider.api_key),
+                };
             }
             let sent = tauri::async_runtime::block_on(async {
                 let resp = req.send().await?;
@@ -303,7 +382,11 @@ impl ProviderProbePort for ReqwestProviderProbe {
 fn probe_endpoint(kind: ProviderKind, base: &str) -> String {
     let clean = base.trim_end_matches('/');
     match kind {
-        ProviderKind::Ollama => format!("{clean}/api/tags"),
+        ProviderKind::Ollama => {
+            let root = clean.strip_suffix("/v1").unwrap_or(clean);
+            format!("{root}/api/tags")
+        }
+        ProviderKind::Gemini => format!("{clean}/v1beta/models?pageSize=1000"),
         ProviderKind::OpenaiCompat | ProviderKind::Openrouter | ProviderKind::Anthropic => {
             if clean.ends_with("/v1") {
                 format!("{clean}/models")
@@ -326,6 +409,15 @@ fn parse_models_json(kind: ProviderKind, raw: &str) -> Vec<String> {
                 for item in arr {
                     if let Some(name) = item.get("name").and_then(serde_json::Value::as_str) {
                         out.push(name.to_owned());
+                    }
+                }
+            }
+        }
+        ProviderKind::Gemini => {
+            if let Some(arr) = val.get("models").and_then(serde_json::Value::as_array) {
+                for item in arr {
+                    if let Some(name) = item.get("name").and_then(serde_json::Value::as_str) {
+                        out.push(name.strip_prefix("models/").unwrap_or(name).to_owned());
                     }
                 }
             }
@@ -389,6 +481,26 @@ pub fn sanitize_provider(mut p: ModelProvider) -> Result<ModelProvider, &'static
     if p.base_url.is_empty() {
         return Err("Base URL or path is required");
     }
+    if p.kind != ProviderKind::LocalGguf {
+        ProviderEndpoint::parse(&p.base_url).map_err(|err| match err {
+            whispernow_domain::EndpointError::InsecureRemote => {
+                "Use HTTPS for remote endpoints, or HTTP for localhost/127.0.0.1"
+            }
+            whispernow_domain::EndpointError::Invalid => {
+                "Enter a valid URL without credentials, query, or fragment"
+            }
+        })?;
+        if !p.fallback_url.is_empty() {
+            ProviderEndpoint::parse(&p.fallback_url).map_err(|err| match err {
+                whispernow_domain::EndpointError::InsecureRemote => {
+                    "Fallback URL must use HTTPS remotely (HTTP allowed on localhost/127.0.0.1)"
+                }
+                whispernow_domain::EndpointError::Invalid => {
+                    "Fallback URL must be a valid URL without credentials, query, or fragment"
+                }
+            })?;
+        }
+    }
     if p.id.trim().is_empty() {
         p.id = slug_id(&p.name);
     } else {
@@ -421,7 +533,20 @@ pub struct ProviderRegistry {
 impl ProviderRegistry {
     #[must_use]
     pub fn new(store: Arc<dyn ProviderStore>, probe: Arc<dyn ProviderProbePort>) -> Self {
-        let catalog = store.load();
+        let mut catalog = store.load();
+        if catalog.schema_version < CURRENT_SCHEMA_VERSION {
+            let mut changed = false;
+            for preset in default_providers() {
+                if !catalog.providers.iter().any(|p| p.id == preset.id) {
+                    catalog.providers.push(preset);
+                    changed = true;
+                }
+            }
+            catalog.schema_version = CURRENT_SCHEMA_VERSION;
+            if changed {
+                let _ = store.save(&catalog);
+            }
+        }
         Self {
             store,
             probe,
@@ -433,6 +558,114 @@ impl ProviderRegistry {
     pub fn view(&self) -> CatalogView {
         let cat = self.catalog.lock().expect("provider catalog lock poisoned");
         build_view(&cat)
+    }
+
+    #[must_use]
+    pub fn summary(&self) -> CustomProviderCatalogSummary {
+        let cat = self.catalog.lock().expect("provider catalog lock poisoned");
+        let providers = cat
+            .providers
+            .iter()
+            .map(|p| CustomProviderOption {
+                id: p.id.clone(),
+                name: p.name.clone(),
+                kind: p.kind.as_str().to_owned(),
+                base_url: p.base_url.clone(),
+                fallback_url: p.fallback_url.clone(),
+                has_api_key: !p.api_key.is_empty(),
+                default_model: p.default_model.clone(),
+                models: p.models.clone(),
+                enabled: p.enabled,
+                active: p.id == cat.active_provider_id,
+            })
+            .collect();
+        CustomProviderCatalogSummary {
+            use_for_cleanup: cat.use_for_cleanup,
+            active_provider_id: cat.active_provider_id.clone(),
+            active_model: cat.active_model.clone(),
+            providers,
+        }
+    }
+
+    #[must_use]
+    pub fn use_for_cleanup(&self) -> bool {
+        self.catalog
+            .lock()
+            .expect("provider catalog lock poisoned")
+            .use_for_cleanup
+    }
+
+    pub fn set_use_for_cleanup(&self, enabled: bool) -> CatalogView {
+        let (view, snap) = {
+            let mut cat = self.catalog.lock().expect("provider catalog lock poisoned");
+            cat.use_for_cleanup = enabled;
+            (build_view(&cat), cat.clone())
+        };
+        let _ = self.store.save(&snap);
+        view
+    }
+
+    pub fn merge_default_presets(&self) -> CatalogView {
+        let (view, snap) = {
+            let mut cat = self.catalog.lock().expect("provider catalog lock poisoned");
+            for preset in default_providers() {
+                if !cat.providers.iter().any(|p| p.id == preset.id) {
+                    cat.providers.push(preset);
+                }
+            }
+            cat.schema_version = CURRENT_SCHEMA_VERSION;
+            (build_view(&cat), cat.clone())
+        };
+        let _ = self.store.save(&snap);
+        view
+    }
+
+    /// Resolves the active custom provider into one or two (primary + fallback) validated
+    /// `RemoteCleanupTarget` entries when `use_for_cleanup` is enabled.
+    #[must_use]
+    pub fn active_cleanup_routes(&self) -> Option<(Vec<RemoteCleanupTarget>, Option<ApiKey>)> {
+        let cat = self.catalog.lock().expect("provider catalog lock poisoned");
+        if !cat.use_for_cleanup {
+            return None;
+        }
+        let prov = cat
+            .providers
+            .iter()
+            .find(|p| p.id == cat.active_provider_id && p.enabled)?;
+        if prov.kind == ProviderKind::LocalGguf {
+            return None;
+        }
+        let model = if cat.active_model.trim().is_empty() {
+            prov.default_model.trim()
+        } else {
+            cat.active_model.trim()
+        };
+        if model.is_empty() {
+            return None;
+        }
+        let mut targets = Vec::new();
+        for raw_url in [&prov.base_url, &prov.fallback_url] {
+            let trimmed = raw_url.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let Ok(endpoint) = ProviderEndpoint::parse(trimmed) else {
+                continue;
+            };
+            if let Some(remote) = to_remote_provider(prov.kind, endpoint) {
+                targets.push(RemoteCleanupTarget {
+                    provider: remote,
+                    model: model.to_owned(),
+                });
+            }
+        }
+        if targets.is_empty() {
+            return None;
+        }
+        let api_key = (!prov.api_key.trim().is_empty())
+            .then(|| ApiKey::new(prov.api_key.clone()).ok())
+            .flatten();
+        Some((targets, api_key))
     }
 
     pub fn upsert(&self, raw: ModelProvider) -> Result<CatalogView, &'static str> {
@@ -585,7 +818,8 @@ impl ProviderRegistry {
                 parsed.active_model
             };
             *cat = ProviderCatalog {
-                schema_version: 1,
+                schema_version: CURRENT_SCHEMA_VERSION,
+                use_for_cleanup: parsed.use_for_cleanup,
                 active_provider_id: active_id,
                 active_model,
                 providers: cleaned,
@@ -594,6 +828,17 @@ impl ProviderRegistry {
         };
         let _ = self.store.save(&snap);
         Ok(view)
+    }
+}
+
+fn to_remote_provider(kind: ProviderKind, endpoint: ProviderEndpoint) -> Option<RemoteProvider> {
+    match kind {
+        ProviderKind::OpenaiCompat => Some(RemoteProvider::Custom(endpoint)),
+        ProviderKind::Ollama => Some(RemoteProvider::Ollama(Some(endpoint))),
+        ProviderKind::Openrouter => Some(RemoteProvider::OpenRouter(Some(endpoint))),
+        ProviderKind::Anthropic => Some(RemoteProvider::Anthropic(Some(endpoint))),
+        ProviderKind::Gemini => Some(RemoteProvider::Gemini(Some(endpoint))),
+        ProviderKind::LocalGguf => None,
     }
 }
 
@@ -615,6 +860,7 @@ fn build_view(cat: &ProviderCatalog) -> CatalogView {
         })
         .collect();
     CatalogView {
+        use_for_cleanup: cat.use_for_cleanup,
         active_provider_id: cat.active_provider_id.clone(),
         active_model: cat.active_model.clone(),
         providers,
@@ -711,7 +957,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_models_handles_openai_and_ollama_payloads() {
+    fn parse_models_handles_openai_ollama_and_gemini_payloads() {
         let oai = r#"{"data":[{"id":"b-model"},{"id":"a-model"}]}"#;
         assert_eq!(
             parse_models_json(ProviderKind::OpenaiCompat, oai),
@@ -722,5 +968,105 @@ mod tests {
             parse_models_json(ProviderKind::Ollama, oll),
             vec!["gemma3:4b", "llama3.2"]
         );
+        let gem = r#"{"models":[{"name":"models/gemini-2.5-flash"}]}"#;
+        assert_eq!(
+            parse_models_json(ProviderKind::Gemini, gem),
+            vec!["gemini-2.5-flash"]
+        );
+    }
+
+    #[test]
+    fn rejects_insecure_remote_http_and_allows_loopback_http() {
+        let bad = sanitize_provider(ModelProvider {
+            name: "Insecure LAN".to_owned(),
+            kind: ProviderKind::OpenaiCompat,
+            base_url: "http://192.168.1.50:8080/v1".to_owned(),
+            ..ModelProvider::default()
+        });
+        assert!(bad.is_err());
+
+        let good_local = sanitize_provider(ModelProvider {
+            name: "Local Llama".to_owned(),
+            kind: ProviderKind::OpenaiCompat,
+            base_url: "http://127.0.0.1:8080/v1".to_owned(),
+            ..ModelProvider::default()
+        });
+        assert!(good_local.is_ok());
+
+        let good_https = sanitize_provider(ModelProvider {
+            name: "Tailscale HTTPS".to_owned(),
+            kind: ProviderKind::OpenaiCompat,
+            base_url: "https://rbdebian.tailc323dd.ts.net:8080/v1".to_owned(),
+            ..ModelProvider::default()
+        });
+        assert!(good_https.is_ok());
+    }
+
+    #[test]
+    fn active_cleanup_routes_respects_mode_and_fallback() {
+        let store = Arc::new(MemStore(Mutex::new(ProviderCatalog::default())));
+        let reg = ProviderRegistry::new(store, Arc::new(FakeProbe));
+        assert!(reg.active_cleanup_routes().is_none());
+
+        reg.upsert(ModelProvider {
+            id: "rb-test".to_owned(),
+            name: "RB Test".to_owned(),
+            kind: ProviderKind::OpenaiCompat,
+            base_url: "https://rbdebian.tailc323dd.ts.net:8080/v1".to_owned(),
+            fallback_url: "https://rbdebian.tailc323dd.ts.net:4000/v1".to_owned(),
+            api_key: "sk-unit-test".to_owned(),
+            default_model: "Gemma-4-E4B-Uncensored-Aggressive".to_owned(),
+            models: vec!["Gemma-4-E4B-Uncensored-Aggressive".to_owned()],
+            enabled: true,
+        })
+        .expect("upsert");
+        reg.set_active("rb-test", "Gemma-4-E4B-Uncensored-Aggressive")
+            .expect("activate");
+        reg.set_use_for_cleanup(true);
+
+        let (routes, key) = reg.active_cleanup_routes().expect("routes active");
+        assert_eq!(routes.len(), 2);
+        assert_eq!(routes[0].model, "Gemma-4-E4B-Uncensored-Aggressive");
+        assert_eq!(
+            routes[0].provider.endpoint().base(),
+            "https://rbdebian.tailc323dd.ts.net:8080/v1"
+        );
+        assert_eq!(
+            routes[1].provider.endpoint().base(),
+            "https://rbdebian.tailc323dd.ts.net:4000/v1"
+        );
+        assert!(key.is_some());
+    }
+
+    #[test]
+    fn merge_default_presets_preserves_custom_entries_and_secrets() {
+        let store = Arc::new(MemStore(Mutex::new(ProviderCatalog {
+            schema_version: 1,
+            use_for_cleanup: true,
+            active_provider_id: "my-custom".to_owned(),
+            active_model: "m1".to_owned(),
+            providers: vec![ModelProvider {
+                id: "my-custom".to_owned(),
+                name: "My Custom".to_owned(),
+                kind: ProviderKind::OpenaiCompat,
+                base_url: "https://example.com/v1".to_owned(),
+                api_key: "sk-keep-me".to_owned(),
+                default_model: "m1".to_owned(),
+                models: vec!["m1".to_owned()],
+                ..ModelProvider::default()
+            }],
+        })));
+        let reg = ProviderRegistry::new(store, Arc::new(FakeProbe));
+        let view = reg.view();
+        assert!(view.use_for_cleanup);
+        let custom = view
+            .providers
+            .iter()
+            .find(|p| p.id == "my-custom")
+            .expect("kept");
+        assert!(custom.has_api_key);
+        assert!(view.providers.iter().any(|p| p.id == "rbdebian-llama"));
+        assert!(view.providers.iter().any(|p| p.id == "rbdebian-litellm"));
+        assert!(view.providers.iter().any(|p| p.id == "rbdebian-bifrost"));
     }
 }

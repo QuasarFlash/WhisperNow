@@ -24,6 +24,7 @@ use super::{
     settings::SavedSettings,
     state::State,
 };
+use crate::floating_pill::providers::{FileProviderStore, ProviderRegistry, ReqwestProviderProbe};
 
 pub(crate) struct Composition {
     pub(crate) backend: Backend,
@@ -35,6 +36,7 @@ impl Backend {
         events: Events,
         native_wayland: bool,
         resource_dir: &Path,
+        providers_dir: &Path,
     ) -> Result<Composition, AppError> {
         let paths = AppPaths::discover()
             .inspect_err(|error| tracing::warn!(%error, "application storage could not be found"))
@@ -87,11 +89,16 @@ impl Backend {
             Arc::clone(&state),
             Arc::clone(&local_cleanup),
         );
+        let providers = Arc::new(ProviderRegistry::new(
+            Arc::new(FileProviderStore::new(providers_dir)),
+            Arc::new(ReqwestProviderProbe),
+        ));
         let cleanup = Arc::new(AiCleanup {
             service: Arc::new(ProviderRouter {
                 local: Arc::clone(&local_cleanup),
             }),
             api_keys: persistence,
+            custom_providers: Some(Arc::clone(&providers)),
         });
         let dictation = Dictation::spawn(DictationParts {
             state: Arc::clone(&state),
@@ -116,6 +123,7 @@ impl Backend {
                 output,
                 microphone_access: MicrophoneAccess::default(),
                 local_cleanup,
+                providers,
             },
             enable_autostart,
         })

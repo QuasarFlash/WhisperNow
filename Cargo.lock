@@ -7853,6 +7853,7 @@ dependencies = [
  "ashpd",
  "futures-util",
  "gdk",
+ "reqwest 0.13.5",
  "semver",
  "serde",
  "serde_json",

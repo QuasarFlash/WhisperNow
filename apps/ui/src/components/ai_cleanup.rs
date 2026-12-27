@@ -5,6 +5,7 @@ use whispernow_domain::{
 };
 
 use super::NoticeRegion;
+use super::custom_providers::CustomProvidersSection;
 use super::models::{ModelRow, ModelRowKind};
 use super::settings::{AutosaveRow, SettingsLoading};
 use super::ui::{
@@ -134,6 +135,7 @@ pub(super) fn AiCleanupPage() -> Element {
         if source == CleanupSource::WhisperNow {
             CleanupModels { chosen_model: settings.cleanup_model.clone(), disabled }
         }
+        CustomProvidersSection { disabled }
     } }
 }
 
