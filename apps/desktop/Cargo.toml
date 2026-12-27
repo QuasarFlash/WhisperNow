@@ -25,6 +25,7 @@ tauri-plugin-process.workspace = true
 tauri-plugin-updater.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+tracing-subscriber.workspace = true
 whispernow-core = { path = "../../crates/whispernow-core" }
 whispernow-domain = { path = "../../crates/whispernow-domain" }
 whispernow-platform = { path = "../../crates/whispernow-platform" }

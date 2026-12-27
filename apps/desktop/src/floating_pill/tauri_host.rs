@@ -17,11 +17,15 @@ use super::{
 };
 
 pub const FLOATING_PILL_WINDOW: &str = "floating-pill";
+pub const LOGS_WINDOW: &str = "pill-logs";
 pub const PROTOCOL_SCHEME: &str = "wnpill";
 
 const PILL_HTML: &str = include_str!("pill.html");
 const PILL_CSS: &str = include_str!("pill.css");
 const PILL_JS: &str = include_str!("pill.js");
+const LOGS_HTML: &str = include_str!("logs.html");
+const LOGS_CSS: &str = include_str!("logs.css");
+const LOGS_JS: &str = include_str!("logs.js");
 
 const PILL_CSP: &str =
     "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'";
@@ -166,6 +170,7 @@ pub fn attach(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         app: app.handle().clone(),
     });
     let controller = Arc::new(FloatingPillController::new(store, dictation, host));
+    super::logs::global_buffer().set_enabled(controller.logging_enabled());
     app.manage(Arc::clone(&controller));
 
     let url = format!("{PROTOCOL_SCHEME}://localhost/")
@@ -211,11 +216,54 @@ pub fn toggle_visible(app: &tauri::AppHandle) {
     }
 }
 
+pub fn suppresses_default_bar(app: &tauri::AppHandle) -> bool {
+    app.try_state::<Arc<FloatingPillController>>()
+        .is_some_and(|c| c.suppresses_default_bar())
+}
+
 pub fn hide_pill(app: &tauri::AppHandle) {
     crate::hide_window(app, FLOATING_PILL_WINDOW);
 }
 
+pub fn hide_logs(app: &tauri::AppHandle) {
+    crate::hide_window(app, LOGS_WINDOW);
+}
+
+/// Opens (or focuses) the lightweight Active Logs viewer window on demand.
+/// Zero polling runs while this window is hidden or closed.
+pub fn open_logs<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    let app_owned = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(existing) = app_owned.get_webview_window(LOGS_WINDOW) {
+            let _ = existing.show();
+            let _ = existing.set_focus();
+            return;
+        }
+        let Ok(url) = format!("{PROTOCOL_SCHEME}://localhost/logs").parse() else {
+            return;
+        };
+        let built =
+            WebviewWindowBuilder::new(&app_owned, LOGS_WINDOW, WebviewUrl::CustomProtocol(url))
+                .title("WhisperNow Pill — Active Logs")
+                .inner_size(760.0, 440.0)
+                .min_inner_size(480.0, 260.0)
+                .center()
+                .resizable(true)
+                .build();
+        if let Err(error) = built {
+            tracing::warn!(%error, "active logs window could not be opened");
+        }
+    });
+}
+
 pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) -> bool {
+    if window.label() == LOGS_WINDOW {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = window.hide();
+        }
+        return true;
+    }
     if window.label() != FLOATING_PILL_WINDOW {
         return false;
     }
@@ -259,12 +307,26 @@ struct MenuBody {
 struct OptionsBody {
     click_to_toggle: Option<bool>,
     show_when_idle: Option<bool>,
+    hide_default_bar: Option<bool>,
+    logging_enabled: Option<bool>,
 }
 
 #[derive(Deserialize)]
 struct MoveBody {
     dx: i32,
     dy: i32,
+}
+
+#[derive(Deserialize)]
+struct LogToggleBody {
+    enabled: bool,
+}
+
+fn parse_query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+    query.split('&').find_map(|pair| {
+        let (k, v) = pair.split_once('=')?;
+        (k == key).then_some(v)
+    })
 }
 
 /// Serves embedded pill assets and same-origin JSON API routes for the floating pill webview.
@@ -278,47 +340,60 @@ pub fn handle_protocol<R: tauri::Runtime>(
     request: Request<Vec<u8>>,
 ) -> Response<Vec<u8>> {
     let path = request.uri().path();
-    let method = request.method();
-
-    if method == Method::GET {
-        match path {
-            "/" | "/index.html" => {
-                return static_response("text/html; charset=utf-8", PILL_HTML.as_bytes());
-            }
-            "/pill.css" => return static_response("text/css; charset=utf-8", PILL_CSS.as_bytes()),
-            "/pill.js" => {
-                return static_response(
-                    "application/javascript; charset=utf-8",
-                    PILL_JS.as_bytes(),
-                );
-            }
-            "/api/state" => {
-                let Some(ctrl) = ctx.app_handle().try_state::<Arc<FloatingPillController>>() else {
-                    return json_response(
-                        StatusCode::SERVICE_UNAVAILABLE,
-                        r#"{"error":"not_ready"}"#,
-                    );
-                };
-                let body =
-                    serde_json::to_string(&ctrl.snapshot()).unwrap_or_else(|_| "{}".to_owned());
-                return json_response(StatusCode::OK, &body);
-            }
-            _ => return json_response(StatusCode::NOT_FOUND, r#"{"error":"not_found"}"#),
-        }
+    if request.method() == Method::GET {
+        return handle_get(ctx.app_handle(), path, request.uri().query().unwrap_or(""));
     }
-
-    if method != Method::POST {
+    if request.method() != Method::POST {
         return json_response(
             StatusCode::METHOD_NOT_ALLOWED,
             r#"{"error":"method_not_allowed"}"#,
         );
     }
+    handle_post(ctx.app_handle(), path, request.body())
+}
 
-    let Some(ctrl) = ctx.app_handle().try_state::<Arc<FloatingPillController>>() else {
+fn handle_get<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    path: &str,
+    query: &str,
+) -> Response<Vec<u8>> {
+    match path {
+        "/" | "/index.html" => static_response("text/html; charset=utf-8", PILL_HTML.as_bytes()),
+        "/pill.css" => static_response("text/css; charset=utf-8", PILL_CSS.as_bytes()),
+        "/pill.js" => static_response("application/javascript; charset=utf-8", PILL_JS.as_bytes()),
+        "/logs" => static_response("text/html; charset=utf-8", LOGS_HTML.as_bytes()),
+        "/logs.css" => static_response("text/css; charset=utf-8", LOGS_CSS.as_bytes()),
+        "/logs.js" => static_response("application/javascript; charset=utf-8", LOGS_JS.as_bytes()),
+        "/api/logs" => {
+            let min_level =
+                parse_query_param(query, "level").and_then(super::logs::LogLevel::parse);
+            let since = parse_query_param(query, "since")
+                .and_then(|v| v.parse::<u64>().ok())
+                .unwrap_or(0);
+            let snap = super::logs::global_buffer().snapshot(min_level, since);
+            let body = serde_json::to_string(&snap).unwrap_or_else(|_| "{}".to_owned());
+            json_response(StatusCode::OK, &body)
+        }
+        "/api/state" => {
+            let Some(ctrl) = app.try_state::<Arc<FloatingPillController>>() else {
+                return json_response(StatusCode::SERVICE_UNAVAILABLE, r#"{"error":"not_ready"}"#);
+            };
+            let body = serde_json::to_string(&ctrl.snapshot()).unwrap_or_else(|_| "{}".to_owned());
+            json_response(StatusCode::OK, &body)
+        }
+        _ => json_response(StatusCode::NOT_FOUND, r#"{"error":"not_found"}"#),
+    }
+}
+
+fn handle_post<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    path: &str,
+    body: &[u8],
+) -> Response<Vec<u8>> {
+    let Some(ctrl) = app.try_state::<Arc<FloatingPillController>>() else {
         return json_response(StatusCode::SERVICE_UNAVAILABLE, r#"{"error":"not_ready"}"#);
     };
     let ctrl = Arc::clone(ctrl.inner());
-    let body = request.body();
 
     match path {
         "/api/toggle" => {
@@ -357,6 +432,12 @@ pub fn handle_protocol<R: tauri::Runtime>(
                 if let Some(v) = req.show_when_idle {
                     ctrl.set_show_when_idle(v);
                 }
+                if let Some(v) = req.hide_default_bar {
+                    ctrl.set_hide_default_bar(v);
+                }
+                if let Some(v) = req.logging_enabled {
+                    ctrl.set_logging_enabled(v);
+                }
             }
         }
         "/api/reset-position" => {
@@ -367,6 +448,23 @@ pub fn handle_protocol<R: tauri::Runtime>(
         }
         "/api/open-settings" => {
             ctrl.open_settings();
+        }
+        "/api/open-logs" => {
+            open_logs(app);
+        }
+        "/api/logs/toggle" => {
+            if let Ok(req) = serde_json::from_slice::<LogToggleBody>(body) {
+                ctrl.set_logging_enabled(req.enabled);
+            }
+            let snap = super::logs::global_buffer().snapshot(None, 0);
+            let json = serde_json::to_string(&snap).unwrap_or_else(|_| "{}".to_owned());
+            return json_response(StatusCode::OK, &json);
+        }
+        "/api/logs/clear" => {
+            super::logs::global_buffer().clear();
+            let snap = super::logs::global_buffer().snapshot(None, 0);
+            let json = serde_json::to_string(&snap).unwrap_or_else(|_| "{}".to_owned());
+            return json_response(StatusCode::OK, &json);
         }
         _ => return json_response(StatusCode::NOT_FOUND, r#"{"error":"not_found"}"#),
     }

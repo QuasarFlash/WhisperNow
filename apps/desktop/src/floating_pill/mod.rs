@@ -9,6 +9,7 @@
 
 pub mod config;
 pub mod geometry;
+pub mod logs;
 mod tauri_host;
 
 #[cfg(test)]
@@ -20,9 +21,10 @@ use serde::Serialize;
 use whispernow_domain::ipc::{AppState, AudioLevel, Phase};
 
 pub use config::{FilePillConfigStore, PillConfig, PillConfigStore, PillSize};
+pub use logs::init_logging;
 pub use tauri_host::{
-    PROTOCOL_SCHEME, attach, handle_protocol, handle_window_event, hide_pill, observe_level,
-    observe_state, toggle_visible,
+    PROTOCOL_SCHEME, attach, handle_protocol, handle_window_event, hide_logs, hide_pill,
+    observe_level, observe_state, open_logs, suppresses_default_bar, toggle_visible,
 };
 
 use crate::overlay::MonitorArea;
@@ -59,6 +61,8 @@ pub struct PillSnapshot {
     pub visible: bool,
     pub click_to_toggle: bool,
     pub show_when_idle: bool,
+    pub hide_default_bar: bool,
+    pub logging_enabled: bool,
     pub can_cancel: bool,
     pub has_session: bool,
     pub session: Option<u64>,
@@ -113,7 +117,8 @@ impl FloatingPillController {
     pub fn initialize_window(&self) {
         let (pos, logical, visible, snap) = {
             let mut inner = self.inner.lock().expect("floating pill lock poisoned");
-            let logical = active_logical_size(inner.config.size, inner.menu_open);
+            let active = is_active_phase(&inner.phase);
+            let logical = active_logical_size(inner.config.size, inner.menu_open, active);
             let pos = self.resolve_position(&inner, logical);
             inner.last_position = Some(pos);
             let visible = should_show(&inner);
@@ -170,8 +175,9 @@ impl FloatingPillController {
     pub fn set_size(&self, size: PillSize) {
         let (pos, logical, snap, cfg) = {
             let mut inner = self.inner.lock().expect("floating pill lock poisoned");
-            let old_logical = active_logical_size(inner.config.size, inner.menu_open);
-            let new_logical = active_logical_size(size, inner.menu_open);
+            let active = is_active_phase(&inner.phase);
+            let old_logical = active_logical_size(inner.config.size, inner.menu_open, active);
+            let new_logical = active_logical_size(size, inner.menu_open, active);
             let monitors = self.host.monitors();
             let current_pos = self.resolve_position(&inner, old_logical);
             let next_pos =
@@ -197,8 +203,9 @@ impl FloatingPillController {
             if inner.menu_open == open {
                 return;
             }
-            let old_logical = active_logical_size(inner.config.size, inner.menu_open);
-            let new_logical = active_logical_size(inner.config.size, open);
+            let active = is_active_phase(&inner.phase);
+            let old_logical = active_logical_size(inner.config.size, inner.menu_open, active);
+            let new_logical = active_logical_size(inner.config.size, open, active);
             let monitors = self.host.monitors();
             let current_pos = self.resolve_position(&inner, old_logical);
             let next_pos = geometry::clamp_origin(current_pos, new_logical, &monitors);
@@ -217,7 +224,8 @@ impl FloatingPillController {
             if !visible {
                 inner.menu_open = false;
             }
-            let logical = active_logical_size(inner.config.size, inner.menu_open);
+            let active = is_active_phase(&inner.phase);
+            let logical = active_logical_size(inner.config.size, inner.menu_open, active);
             let pos = self.resolve_position(&inner, logical);
             inner.last_position = Some(pos);
             (
@@ -271,12 +279,49 @@ impl FloatingPillController {
         self.host.push_snapshot(&snap);
     }
 
+    pub fn set_logging_enabled(&self, enabled: bool) {
+        let (snap, cfg) = {
+            let mut inner = self.inner.lock().expect("floating pill lock poisoned");
+            inner.config.logging_enabled = enabled;
+            (build_snapshot(&inner), inner.config.clone())
+        };
+        logs::global_buffer().set_enabled(enabled);
+        let _ = self.store.save(&cfg);
+        self.host.push_snapshot(&snap);
+    }
+
+    pub fn set_hide_default_bar(&self, enabled: bool) {
+        let (snap, cfg) = {
+            let mut inner = self.inner.lock().expect("floating pill lock poisoned");
+            inner.config.hide_default_bar = enabled;
+            (build_snapshot(&inner), inner.config.clone())
+        };
+        let _ = self.store.save(&cfg);
+        self.host.push_snapshot(&snap);
+    }
+
+    #[must_use]
+    pub fn suppresses_default_bar(&self) -> bool {
+        let inner = self.inner.lock().expect("floating pill lock poisoned");
+        inner.config.visible && inner.config.hide_default_bar
+    }
+
+    #[must_use]
+    pub fn logging_enabled(&self) -> bool {
+        self.inner
+            .lock()
+            .expect("floating pill lock poisoned")
+            .config
+            .logging_enabled
+    }
+
     pub fn reset_position(&self) {
         let (pos, logical, snap, cfg) = {
             let mut inner = self.inner.lock().expect("floating pill lock poisoned");
             inner.config.position = None;
             inner.menu_open = false;
-            let logical = active_logical_size(inner.config.size, false);
+            let active = is_active_phase(&inner.phase);
+            let logical = active_logical_size(inner.config.size, false, active);
             let pos = self.resolve_position(&inner, logical);
             inner.last_position = Some(pos);
             (pos, logical, build_snapshot(&inner), inner.config.clone())
@@ -304,12 +349,33 @@ impl FloatingPillController {
     }
 
     pub fn observe_state(&self, state: &AppState) {
-        let (show, snap) = {
+        let (show, resize_to, snap) = {
             let mut inner = self.inner.lock().expect("floating pill lock poisoned");
+            let was_active = is_active_phase(&inner.phase);
+            let old_logical = active_logical_size(inner.config.size, inner.menu_open, was_active);
             inner.phase = state.phase.clone();
             inner.error = state.error.as_ref().map(|e| e.summary.clone());
-            (should_show(&inner), build_snapshot(&inner))
+            let now_active = is_active_phase(&inner.phase);
+            let resize_to = if now_active != was_active && !inner.menu_open {
+                let new_logical = active_logical_size(inner.config.size, false, now_active);
+                let monitors = self.host.monitors();
+                let current_pos = self.resolve_position(&inner, old_logical);
+                let next_pos = geometry::resize_around_center(
+                    current_pos,
+                    old_logical,
+                    new_logical,
+                    &monitors,
+                );
+                inner.last_position = Some(next_pos);
+                Some((next_pos, new_logical))
+            } else {
+                None
+            };
+            (should_show(&inner), resize_to, build_snapshot(&inner))
         };
+        if let Some((pos, logical)) = resize_to {
+            self.host.set_bounds(pos, logical);
+        }
         self.host.set_visible(show);
         self.host.push_snapshot(&snap);
     }
@@ -336,11 +402,18 @@ impl FloatingPillController {
     }
 }
 
-const fn active_logical_size(size: PillSize, menu_open: bool) -> (f64, f64) {
+const fn is_active_phase(phase: &Phase) -> bool {
+    matches!(
+        phase,
+        Phase::Recording { .. } | Phase::Processing { .. } | Phase::Error
+    )
+}
+
+const fn active_logical_size(size: PillSize, menu_open: bool, active: bool) -> (f64, f64) {
     if menu_open {
         size.menu_logical_size()
     } else {
-        size.logical_size()
+        size.logical_size_for(active)
     }
 }
 
@@ -381,6 +454,8 @@ fn build_snapshot(inner: &PillInner) -> PillSnapshot {
         visible: inner.config.visible,
         click_to_toggle: inner.config.click_to_toggle,
         show_when_idle: inner.config.show_when_idle,
+        hide_default_bar: inner.config.hide_default_bar,
+        logging_enabled: inner.config.logging_enabled,
         can_cancel,
         has_session: session.is_some(),
         session,

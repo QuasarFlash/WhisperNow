@@ -42,7 +42,13 @@ fn observe(
     shortcuts_enabled: &mut bool,
 ) {
     if let Some(action) = overlay.observe(state) {
-        crate::overlay::apply(app, action);
+        if matches!(action, crate::overlay::OverlayAction::Show)
+            && crate::floating_pill::suppresses_default_bar(app)
+        {
+            crate::overlay::apply(app, crate::overlay::OverlayAction::Hide);
+        } else {
+            crate::overlay::apply(app, action);
+        }
     }
     let gateway = app.state::<Gateway>();
     gateway.tray.apply_snapshot(state);

@@ -16,17 +16,19 @@ pub(crate) enum TrayAction {
     /// Pauses, or resumes when dictation is paused at the time of the click.
     TogglePause,
     ToggleFloatingPill,
+    OpenLogs,
     Quit,
 }
 
 impl TrayAction {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Settings,
         Self::CheckForUpdates,
         Self::CopyLastTranscript,
         Self::CancelRecording,
         Self::TogglePause,
         Self::ToggleFloatingPill,
+        Self::OpenLogs,
         Self::Quit,
     ];
 
@@ -38,6 +40,7 @@ impl TrayAction {
             Self::CancelRecording => "tray-cancel",
             Self::TogglePause => "tray-pause",
             Self::ToggleFloatingPill => "tray-floating-pill",
+            Self::OpenLogs => "tray-open-logs",
             Self::Quit => "tray-quit",
         }
     }
@@ -274,6 +277,7 @@ impl TrayController {
             "Show / Hide Floating Pill",
             true,
         )?;
+        let open_logs = item(TrayAction::OpenLogs, "Active Logs", true)?;
         let settings = item(TrayAction::Settings, "Open WhisperNow", true)?;
         let check_updates = item(TrayAction::CheckForUpdates, "Check for Updates", true)?;
         let quit = item(TrayAction::Quit, "Quit WhisperNow", true)?;
@@ -286,6 +290,7 @@ impl TrayController {
                 &cancel,
                 &pause,
                 &toggle_pill,
+                &open_logs,
                 &PredefinedMenuItem::separator(app)?,
                 &settings,
                 &check_updates,

@@ -13,6 +13,8 @@
   const menuPanel = document.getElementById('menuPanel');
   const badgeClick = document.getElementById('badgeClick');
   const badgeIdle = document.getElementById('badgeIdle');
+  const badgeSingle = document.getElementById('badgeSingle');
+  const badgeLog = document.getElementById('badgeLog');
   const sizeButtons = Array.from(document.querySelectorAll('[data-size]'));
 
   let state = {
@@ -21,6 +23,8 @@
     size: 'medium',
     click_to_toggle: true,
     show_when_idle: true,
+    hide_default_bar: true,
+    logging_enabled: true,
     can_cancel: false,
     menu_open: false,
   };
@@ -93,6 +97,14 @@
     if (badgeIdle) {
       badgeIdle.textContent = next.show_when_idle ? 'ON' : 'OFF';
       badgeIdle.classList.toggle('on', !!next.show_when_idle);
+    }
+    if (badgeSingle) {
+      badgeSingle.textContent = next.hide_default_bar ? 'ON' : 'OFF';
+      badgeSingle.classList.toggle('on', !!next.hide_default_bar);
+    }
+    if (badgeLog) {
+      badgeLog.textContent = next.logging_enabled ? 'ON' : 'OFF';
+      badgeLog.classList.toggle('on', !!next.logging_enabled);
     }
   }
 
@@ -205,8 +217,29 @@
     });
   }
 
+  const optSingle = document.getElementById('optSingle');
+  if (optSingle) {
+    optSingle.addEventListener('click', () => {
+      send('/api/options', { hide_default_bar: !state.hide_default_bar });
+    });
+  }
+
+  const optLog = document.getElementById('optLog');
+  if (optLog) {
+    optLog.addEventListener('click', () => {
+      send('/api/options', { logging_enabled: !state.logging_enabled });
+    });
+  }
+
   const actReset = document.getElementById('actReset');
   if (actReset) actReset.addEventListener('click', () => send('/api/reset-position'));
+
+  const actLogs = document.getElementById('actLogs');
+  if (actLogs) {
+    actLogs.addEventListener('click', () => {
+      void post('/api/menu', { open: false }).then(() => post('/api/open-logs'));
+    });
+  }
 
   const actSettings = document.getElementById('actSettings');
   if (actSettings) {

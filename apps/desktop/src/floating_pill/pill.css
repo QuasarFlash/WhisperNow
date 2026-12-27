@@ -31,6 +31,7 @@ body {
   align-items: center;
   gap: 4px;
   width: 100%;
+  overflow: hidden;
   border-radius: 999px;
   background: rgba(31, 28, 23, 0.96);
   border: 1px solid #3f392f;
@@ -57,82 +58,90 @@ body {
   opacity: 0.78;
 }
 
-/* Size presets: Small / Medium / Large */
+/* Size presets: Small / Medium / Large — crisp, distinct, zero overlap */
 .size-small .pill {
-  height: 40px;
+  height: 30px;
   padding: 0 5px;
-  gap: 2px;
+  gap: 3px;
 }
 
-.size-small .status {
-  font-size: 11px;
-  display: none;
-}
-
-.size-small .phase-listening .status,
-.size-small .phase-transcribing .status,
-.size-small .phase-cleaning_up .status {
-  display: none;
+.size-small .status,
+.size-small .elapsed {
+  display: none !important;
 }
 
 .size-small .meter {
-  width: 30px;
+  width: 28px;
   height: 14px;
 }
 
 .size-small .icon-btn {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+}
+
+.size-small .grip {
+  width: 14px !important;
+}
+
+.size-small .dot-wrap {
+  width: 14px;
+  height: 14px;
+}
+
+.size-small .dot {
+  width: 8px;
+  height: 8px;
 }
 
 .size-medium .pill {
-  height: 50px;
-  padding: 0 8px;
+  height: 40px;
+  padding: 0 7px;
   gap: 5px;
 }
 
 .size-medium .status {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .size-medium .meter {
-  width: 38px;
-  height: 16px;
+  width: 34px;
+  height: 15px;
 }
 
 .size-medium .icon-btn {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
 }
 
 .size-large .pill {
-  height: 64px;
-  padding: 0 12px;
-  gap: 8px;
+  height: 52px;
+  padding: 0 11px;
+  gap: 7px;
 }
 
 .size-large .status {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .size-large .meter {
-  width: 50px;
-  height: 20px;
+  width: 44px;
+  height: 18px;
 }
 
 .size-large .icon-btn {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
 }
 
 .size-large .dot {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
 }
 
 .size-large .elapsed {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .icon-btn {
@@ -185,19 +194,20 @@ body {
 }
 
 .main-btn {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   height: 100%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   border: none;
   border-radius: 999px;
   background: transparent;
   color: #fffef7;
   cursor: pointer;
-  padding: 0 4px;
+  padding: 0 2px;
   font-family: inherit;
 }
 
@@ -408,7 +418,7 @@ body {
 
 .menu-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
 }
 

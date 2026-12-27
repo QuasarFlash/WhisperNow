@@ -204,9 +204,9 @@ fn size_presets_resize_around_center_and_persist() {
     assert_eq!(store.saved().size, PillSize::Large);
     let (pos, logical) = host.last_bounds().expect("bounds set");
     assert_eq!(logical, PillSize::Large.logical_size());
-    // Center of Small (500 + 82, 400 + 24) == (582, 424)
-    // Center of Large (pos.0 + 160, pos.1 + 36) == (582, 424)
-    assert_eq!((pos.0 + 160, pos.1 + 36), (582, 424));
+    // Center of Small (500 + 104/2, 400 + 38/2) == (552, 419)
+    // Center of Large (pos.0 + 244/2, pos.1 + 60/2) == (552, 419)
+    assert_eq!((pos.0 + 122, pos.1 + 30), (552, 419));
 }
 
 #[test]
@@ -258,9 +258,24 @@ fn drag_position_persists_but_menu_expansion_does_not_overwrite_it() {
 fn clamp_origin_keeps_pill_inside_monitor_work_area() {
     let monitors = vec![primary_monitor()];
     let clamped = geometry::clamp_origin((5000, 5000), PillSize::Large.logical_size(), &monitors);
-    assert_eq!(clamped, (1920 - 320, 1040 - 72));
+    assert_eq!(clamped, (1920 - 244, 1040 - 60));
     let neg = geometry::clamp_origin((-500, -200), PillSize::Medium.logical_size(), &monitors);
     assert_eq!(neg, (0, 0));
+}
+
+#[test]
+fn suppresses_default_bar_only_when_pill_and_toggle_enabled() {
+    let store = Arc::new(MemoryStore::new(PillConfig::default()));
+    let dictation = Arc::new(FakeDictation::default());
+    let host = Arc::new(FakeHost::new(vec![primary_monitor()]));
+    let ctrl = FloatingPillController::new(store, dictation, host);
+
+    assert!(ctrl.suppresses_default_bar());
+    ctrl.set_hide_default_bar(false);
+    assert!(!ctrl.suppresses_default_bar());
+    ctrl.set_hide_default_bar(true);
+    ctrl.set_visible(false);
+    assert!(!ctrl.suppresses_default_bar());
 }
 
 #[test]
@@ -273,6 +288,8 @@ fn file_store_round_trips_config() {
         position: Some((123, 456)),
         click_to_toggle: false,
         show_when_idle: false,
+        hide_default_bar: false,
+        logging_enabled: false,
     };
     store.save(&cfg).expect("save config");
     assert_eq!(store.load(), cfg);

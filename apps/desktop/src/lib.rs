@@ -113,7 +113,7 @@ pub fn run() {
         }
     }
     let opaque_windows = webkitgtk::wipes_transparent_windows();
-    whispernow_platform::init_logging();
+    floating_pill::init_logging();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "starting WhisperNow");
     if nvidia {
         tracing::info!("NVIDIA renders the windows: no DMA-BUF renderer");
@@ -293,9 +293,21 @@ fn setup(app: &mut tauri::App, startup: Startup) -> Result<(), Box<dyn std::erro
 }
 
 fn spawn_persisted_shortcut_registration(app: tauri::AppHandle) {
+    let is_companion = app.config().identifier != "com.whispernow.desktop";
     tauri::async_runtime::spawn(async move {
         if let Err(error) = tauri::async_runtime::spawn_blocking(move || {
-            app.state::<Gateway>().register_persisted_shortcuts();
+            let gateway = app.state::<Gateway>();
+            if is_companion {
+                gateway.shortcuts.register_persisted();
+                if let Some(err) = gateway.shortcuts.failure() {
+                    tracing::warn!(
+                        shortcut_error = ?err,
+                        "global shortcut already in use (e.g. by original WhisperNow); click the Floating Pill or pick another shortcut in Settings"
+                    );
+                }
+            } else {
+                gateway.register_persisted_shortcuts();
+            }
         })
         .await
         {
@@ -395,6 +407,7 @@ fn on_run_event(app: &tauri::AppHandle, event: tauri::RunEvent) {
     }
     hide_recording_bar(app);
     floating_pill::hide_pill(app);
+    floating_pill::hide_logs(app);
     hide_settings_window(app);
     let cleanup_app = app.clone();
     let watchdog_app = app.clone();
@@ -505,6 +518,9 @@ fn handle_tray_action(app: &tauri::AppHandle, action: TrayAction) {
         }
         TrayAction::ToggleFloatingPill => {
             floating_pill::toggle_visible(app);
+        }
+        TrayAction::OpenLogs => {
+            floating_pill::open_logs(app);
         }
         // The exit handler owns shutdown admission; a quit during shutdown is ignored there.
         TrayAction::Quit => app.exit(0),

@@ -27,33 +27,48 @@ impl PillSize {
         }
     }
 
-    /// Logical `(width, height)` for the pill chrome (plus small outer shadow padding).
+    /// Logical `(width, height)` for the pill chrome depending on whether recording/active.
+    #[must_use]
+    pub const fn logical_size_for(self, active: bool) -> (f64, f64) {
+        match (self, active) {
+            (Self::Small, false) => (104.0, 38.0),
+            (Self::Small, true) => (160.0, 38.0),
+            (Self::Medium, false) => (188.0, 48.0),
+            (Self::Medium, true) => (258.0, 48.0),
+            (Self::Large, false) => (244.0, 60.0),
+            (Self::Large, true) => (328.0, 60.0),
+        }
+    }
+
+    /// Logical `(width, height)` for the resting (idle) pill chrome.
     #[must_use]
     pub const fn logical_size(self) -> (f64, f64) {
-        match self {
-            Self::Small => (164.0, 48.0),
-            Self::Medium => (240.0, 58.0),
-            Self::Large => (320.0, 72.0),
-        }
+        self.logical_size_for(false)
     }
 
     /// Logical `(width, height)` when the inline size/options popover menu is open.
     #[must_use]
     pub const fn menu_logical_size(self) -> (f64, f64) {
-        let (w, h) = self.logical_size();
-        let min_w = if w < 236.0 { 236.0 } else { w };
-        (min_w, h + 196.0)
+        let (w, h) = self.logical_size_for(true);
+        let min_w = if w < 252.0 { 252.0 } else { w };
+        (min_w, h + 256.0)
     }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "persisted pill preference toggles map directly to UI switches"
+)]
 pub struct PillConfig {
     pub visible: bool,
     pub size: PillSize,
     pub position: Option<(i32, i32)>,
     pub click_to_toggle: bool,
     pub show_when_idle: bool,
+    pub hide_default_bar: bool,
+    pub logging_enabled: bool,
 }
 
 impl Default for PillConfig {
@@ -64,6 +79,8 @@ impl Default for PillConfig {
             position: None,
             click_to_toggle: true,
             show_when_idle: true,
+            hide_default_bar: true,
+            logging_enabled: true,
         }
     }
 }

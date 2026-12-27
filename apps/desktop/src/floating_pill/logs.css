@@ -1,0 +1,141 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: #161513;
+  color: #f1ecdf;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #1e1d1a;
+  border-bottom: 1px solid #33302b;
+  flex-wrap: wrap;
+}
+
+.title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-wrap h1 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #7f796d;
+}
+
+.dot.on {
+  background: #9ce0a8;
+  box-shadow: 0 0 0 3px rgba(156, 224, 168, 0.2);
+}
+
+.stats {
+  font-size: 11px;
+  color: #b3ac9c;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+select,
+.btn {
+  border: 1px solid #3f392f;
+  border-radius: 6px;
+  background: #272521;
+  color: #f1ecdf;
+  font-size: 11.5px;
+  padding: 5px 9px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.btn:hover,
+select:hover {
+  background: #33302b;
+}
+
+.btn.on {
+  border-color: rgba(156, 224, 168, 0.55);
+  color: #9ce0a8;
+}
+
+.btn.danger {
+  color: #ffb4ab;
+}
+
+.logs {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 74px 48px 1fr;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  word-break: break-word;
+}
+
+.row:hover {
+  background: rgba(255, 254, 247, 0.04);
+}
+
+.ts {
+  color: #8f887a;
+}
+
+.lvl {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.lvl-debug { color: #8f887a; }
+.lvl-info { color: #9ce0a8; }
+.lvl-warn { color: #f6c97a; }
+.lvl-error { color: #ffb4ab; }
+
+.target {
+  color: #b3ac9c;
+  margin-right: 6px;
+}
+
+.empty {
+  color: #8f887a;
+  padding: 20px;
+  text-align: center;
+}
