@@ -34,8 +34,9 @@ impl SkyCuaDispatchPort for HttpSkyCuaDispatcher {
             "source": "whispernow-pill",
             "execute": true,
             "dry_run": false,
+            "speak": false,
         });
-        // Non-blocking background dispatch so WhisperNow Pill returns to Idle immediately.
+        // Non-blocking background dispatch with self-healing auto-start if SkyCUA Mesh is offline.
         tauri::async_runtime::spawn(async move {
             let Ok(client) = reqwest::Client::builder()
                 .timeout(Duration::from_secs(180))
@@ -45,18 +46,37 @@ impl SkyCuaDispatchPort for HttpSkyCuaDispatcher {
                 tracing::warn!("SkyCUA HTTP client unavailable");
                 return;
             };
-            let mut req = client.post(&url).json(&body);
-            if let Ok(token) = std::env::var("SKYCUA_MESH_TOKEN")
-                && !token.trim().is_empty()
-            {
-                req = req.bearer_auth(token.trim());
-            }
-            match req.send().await {
+            let send_once = |client: &reqwest::Client, url: &str, body: &serde_json::Value| {
+                let mut req = client.post(url).json(body);
+                if let Ok(token) = std::env::var("SKYCUA_MESH_TOKEN")
+                    && !token.trim().is_empty()
+                {
+                    req = req.bearer_auth(token.trim());
+                }
+                req.send()
+            };
+            match send_once(&client, &url, &body).await {
                 Ok(resp) if resp.status().is_success() => {
                     tracing::info!(status = %resp.status(), "SkyCUA Mesh executed voice command");
                 }
                 Ok(resp) => {
                     tracing::warn!(status = %resp.status(), "SkyCUA Mesh returned non-success status");
+                }
+                Err(err) if err.is_connect() && url.starts_with("http://127.0.0.1:8769") => {
+                    tracing::warn!(%err, "SkyCUA Mesh offline — attempting self-heal auto-start");
+                    if auto_start_local_skycua_mesh(&client).await {
+                        match send_once(&client, &url, &body).await {
+                            Ok(resp) if resp.status().is_success() => {
+                                tracing::info!(status = %resp.status(), "SkyCUA Mesh executed after self-heal");
+                            }
+                            Ok(resp) => {
+                                tracing::warn!(status = %resp.status(), "SkyCUA Mesh non-success after self-heal");
+                            }
+                            Err(retry_err) => {
+                                tracing::warn!(%retry_err, "SkyCUA Mesh retry failed after self-heal");
+                            }
+                        }
+                    }
                 }
                 Err(err) => {
                     tracing::warn!(%err, "SkyCUA Mesh unreachable at configured endpoint");
@@ -65,6 +85,49 @@ impl SkyCuaDispatchPort for HttpSkyCuaDispatcher {
         });
         Ok(())
     }
+}
+
+async fn auto_start_local_skycua_mesh(client: &reqwest::Client) -> bool {
+    let Some(home) = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(std::path::PathBuf::from)
+    else {
+        return false;
+    };
+    let script = home
+        .join(".gemini")
+        .join("antigravity")
+        .join("scratch")
+        .join("SkyCUA")
+        .join("scripts")
+        .join("start_msi_stack.ps1");
+    if !script.exists() {
+        return false;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let _ = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                &script.to_string_lossy(),
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
+    }
+    for _ in 0..10 {
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        if let Ok(r) = client.get("http://127.0.0.1:8769/health").send().await
+            && r.status().is_success()
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// Checks whether `transcript` should be intercepted and routed to `SkyCUA Mesh`.

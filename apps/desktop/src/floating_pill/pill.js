@@ -87,14 +87,7 @@
             ? 'Click to start dictation (drag to move)'
             : 'Click-to-talk disabled (enable in menu)';
     }
-    if (skyBtn) {
-    skyBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      send('/api/options', { sky_mode: !state.sky_mode });
-    });
-  }
-
-  if (cancelBtn) {
+    if (cancelBtn) {
       cancelBtn.classList.toggle('hidden', !next.can_cancel);
     }
     if (menuPanel) {
@@ -149,6 +142,14 @@
     if (elapsedText && state.phase === 'listening') {
       elapsedText.textContent = formatElapsed(level.elapsed_ms);
     }
+  }
+
+  // One-click Sky Mode toggle (wired ONCE at top level — never inside render!).
+  if (skyBtn) {
+    skyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      send('/api/options', { sky_mode: !state.sky_mode });
+    });
   }
 
   // Grip always drags immediately.
