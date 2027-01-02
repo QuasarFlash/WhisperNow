@@ -204,9 +204,9 @@ fn size_presets_resize_around_center_and_persist() {
     assert_eq!(store.saved().size, PillSize::Large);
     let (pos, logical) = host.last_bounds().expect("bounds set");
     assert_eq!(logical, PillSize::Large.logical_size());
-    // Center of Small (500 + 104/2, 400 + 38/2) == (552, 419)
-    // Center of Large (pos.0 + 244/2, pos.1 + 60/2) == (552, 419)
-    assert_eq!((pos.0 + 122, pos.1 + 30), (552, 419));
+    // Center of Small (500 + 136/2, 400 + 38/2) == (568, 419)
+    // Center of Large (pos.0 + 284/2, pos.1 + 60/2) == (568, 419)
+    assert_eq!((pos.0 + 142, pos.1 + 30), (568, 419));
 }
 
 #[test]
@@ -258,7 +258,7 @@ fn drag_position_persists_but_menu_expansion_does_not_overwrite_it() {
 fn clamp_origin_keeps_pill_inside_monitor_work_area() {
     let monitors = vec![primary_monitor()];
     let clamped = geometry::clamp_origin((5000, 5000), PillSize::Large.logical_size(), &monitors);
-    assert_eq!(clamped, (1920 - 244, 1040 - 60));
+    assert_eq!(clamped, (1920 - 284, 1040 - 60));
     let neg = geometry::clamp_origin((-500, -200), PillSize::Medium.logical_size(), &monitors);
     assert_eq!(neg, (0, 0));
 }
@@ -290,7 +290,24 @@ fn file_store_round_trips_config() {
         show_when_idle: false,
         hide_default_bar: false,
         logging_enabled: false,
+        sky_mode: true,
     };
     store.save(&cfg).expect("save config");
     assert_eq!(store.load(), cfg);
+}
+
+#[test]
+fn sky_mode_toggles_and_persists() {
+    let store = Arc::new(MemoryStore::new(PillConfig::default()));
+    let dictation = Arc::new(FakeDictation::default());
+    let host = Arc::new(FakeHost::new(vec![primary_monitor()]));
+    let ctrl = FloatingPillController::new(Arc::clone(&store) as _, dictation, host);
+
+    assert!(!ctrl.sky_mode());
+    ctrl.set_sky_mode(true);
+    assert!(ctrl.sky_mode());
+    assert!(store.saved().sky_mode);
+    ctrl.set_sky_mode(false);
+    assert!(!ctrl.sky_mode());
+    assert!(!store.saved().sky_mode);
 }

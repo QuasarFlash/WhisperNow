@@ -31,12 +31,12 @@ impl PillSize {
     #[must_use]
     pub const fn logical_size_for(self, active: bool) -> (f64, f64) {
         match (self, active) {
-            (Self::Small, false) => (104.0, 38.0),
-            (Self::Small, true) => (160.0, 38.0),
-            (Self::Medium, false) => (188.0, 48.0),
-            (Self::Medium, true) => (258.0, 48.0),
-            (Self::Large, false) => (244.0, 60.0),
-            (Self::Large, true) => (328.0, 60.0),
+            (Self::Small, false) => (136.0, 38.0),
+            (Self::Small, true) => (192.0, 38.0),
+            (Self::Medium, false) => (224.0, 48.0),
+            (Self::Medium, true) => (294.0, 48.0),
+            (Self::Large, false) => (284.0, 60.0),
+            (Self::Large, true) => (368.0, 60.0),
         }
     }
 
@@ -50,8 +50,8 @@ impl PillSize {
     #[must_use]
     pub const fn menu_logical_size(self) -> (f64, f64) {
         let (w, h) = self.logical_size_for(true);
-        let min_w = if w < 260.0 { 260.0 } else { w };
-        (min_w, h + 292.0)
+        let min_w = if w < 268.0 { 268.0 } else { w };
+        (min_w, h + 328.0)
     }
 }
 
@@ -69,6 +69,7 @@ pub struct PillConfig {
     pub show_when_idle: bool,
     pub hide_default_bar: bool,
     pub logging_enabled: bool,
+    pub sky_mode: bool,
 }
 
 impl Default for PillConfig {
@@ -81,6 +82,7 @@ impl Default for PillConfig {
             show_when_idle: true,
             hide_default_bar: true,
             logging_enabled: true,
+            sky_mode: false,
         }
     }
 }

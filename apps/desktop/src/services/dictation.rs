@@ -74,6 +74,8 @@ pub(crate) struct DictationParts {
     pub(crate) output: Arc<dyn TranscriptOutput>,
     /// Builds the recognizer, and a fresh one after a native panic.
     pub(crate) engine: Box<dyn Fn() -> Box<dyn AsrEngine> + Send>,
+    /// Optional DI voice command interceptor for `Hey Sky` / `SkyCUA Mesh`.
+    pub(crate) skycua: Option<Arc<crate::floating_pill::skycua::SkyCuaRouter>>,
 }
 
 type Reply<T> = mpsc::Sender<Result<T, AppError>>;
@@ -693,6 +695,15 @@ impl Worker {
         prepared: PreparedTranscript,
     ) -> Outcome {
         let history = self.save_entry(recording, samples, NewEntry::Transcribed(&prepared));
+        if let Some(sky) = &self.parts.skycua
+            && sky.maybe_dispatch(&prepared.final_text)
+        {
+            return Outcome::Delivered {
+                transcript: prepared.final_text,
+                failure: None,
+                warning: history.err(),
+            };
+        }
         let notice = self
             .parts
             .output

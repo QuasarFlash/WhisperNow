@@ -104,6 +104,10 @@ pub(super) fn test_backend_before_preload(fixture: Fixture) -> (Backend, tempfil
             )),
             Arc::new(crate::floating_pill::providers::ReqwestProviderProbe),
         )),
+        skycua: Arc::new(crate::floating_pill::skycua::SkyCuaRouter::new(
+            false,
+            Arc::new(crate::floating_pill::skycua::HttpSkyCuaDispatcher),
+        )),
     };
     (backend, fixture.root)
 }

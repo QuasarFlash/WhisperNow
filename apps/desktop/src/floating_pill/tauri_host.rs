@@ -176,6 +176,9 @@ pub fn attach(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     let controller = Arc::new(FloatingPillController::new(store, dictation, host));
     super::logs::global_buffer().set_enabled(controller.logging_enabled());
+    if let Some(gateway) = app.try_state::<Gateway>() {
+        gateway.backend.skycua.set_sky_mode(controller.sky_mode());
+    }
     app.manage(Arc::clone(&controller));
 
     let provider_registry = if let Some(gateway) = app.try_state::<Gateway>() {
@@ -357,6 +360,7 @@ struct OptionsBody {
     show_when_idle: Option<bool>,
     hide_default_bar: Option<bool>,
     logging_enabled: Option<bool>,
+    sky_mode: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -513,20 +517,7 @@ fn handle_post<R: tauri::Runtime>(
             }
         }
         "/api/options" => {
-            if let Ok(req) = serde_json::from_slice::<OptionsBody>(body) {
-                if let Some(v) = req.click_to_toggle {
-                    ctrl.set_click_to_toggle(v);
-                }
-                if let Some(v) = req.show_when_idle {
-                    ctrl.set_show_when_idle(v);
-                }
-                if let Some(v) = req.hide_default_bar {
-                    ctrl.set_hide_default_bar(v);
-                }
-                if let Some(v) = req.logging_enabled {
-                    ctrl.set_logging_enabled(v);
-                }
-            }
+            apply_pill_options(app, &ctrl, body);
         }
         "/api/reset-position" => {
             ctrl.reset_position();
@@ -575,6 +566,34 @@ fn handle_post<R: tauri::Runtime>(
 
     let snap = serde_json::to_string(&ctrl.snapshot()).unwrap_or_else(|_| "{}".to_owned());
     json_response(StatusCode::OK, &snap)
+}
+
+fn apply_pill_options<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    ctrl: &FloatingPillController,
+    body: &[u8],
+) {
+    let Ok(req) = serde_json::from_slice::<OptionsBody>(body) else {
+        return;
+    };
+    if let Some(v) = req.click_to_toggle {
+        ctrl.set_click_to_toggle(v);
+    }
+    if let Some(v) = req.show_when_idle {
+        ctrl.set_show_when_idle(v);
+    }
+    if let Some(v) = req.hide_default_bar {
+        ctrl.set_hide_default_bar(v);
+    }
+    if let Some(v) = req.logging_enabled {
+        ctrl.set_logging_enabled(v);
+    }
+    if let Some(v) = req.sky_mode {
+        ctrl.set_sky_mode(v);
+        if let Some(gateway) = app.try_state::<Gateway>() {
+            gateway.backend.skycua.set_sky_mode(v);
+        }
+    }
 }
 
 fn handle_provider_post<R: tauri::Runtime>(

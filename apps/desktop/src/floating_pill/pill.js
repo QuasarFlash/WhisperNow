@@ -8,12 +8,14 @@
   const bars = meter ? Array.from(meter.querySelectorAll('rect')) : [];
   const toggleBtn = document.getElementById('toggleBtn');
   const gripBtn = document.getElementById('gripBtn');
+  const skyBtn = document.getElementById('skyBtn');
   const cancelBtn = document.getElementById('cancelBtn');
   const menuBtn = document.getElementById('menuBtn');
   const menuPanel = document.getElementById('menuPanel');
   const badgeClick = document.getElementById('badgeClick');
   const badgeIdle = document.getElementById('badgeIdle');
   const badgeSingle = document.getElementById('badgeSingle');
+  const badgeSky = document.getElementById('badgeSky');
   const badgeLog = document.getElementById('badgeLog');
   const sizeButtons = Array.from(document.querySelectorAll('[data-size]'));
 
@@ -25,6 +27,7 @@
     show_when_idle: true,
     hide_default_bar: true,
     logging_enabled: true,
+    sky_mode: false,
     can_cancel: false,
     menu_open: false,
   };
@@ -62,11 +65,19 @@
     root.className = `wrap size-${size} phase-${phase}`;
 
     if (statusText) {
-      if (phase === 'idle' && !next.click_to_toggle) {
+      if (phase === 'idle' && next.sky_mode) {
+        statusText.textContent = 'Sky Mode';
+      } else if (phase === 'idle' && !next.click_to_toggle) {
         statusText.textContent = 'Ready';
       } else {
         statusText.textContent = next.status || 'Click to talk';
       }
+    }
+    if (skyBtn) {
+      skyBtn.classList.toggle('on', !!next.sky_mode);
+      skyBtn.title = next.sky_mode
+        ? 'Sky Mode ON: every command goes to SkyCUA (click to turn OFF)'
+        : "Sky Mode OFF: say 'Hey Sky, ...' anytime or click to route all speech to SkyCUA";
     }
     if (toggleBtn) {
       toggleBtn.title =
@@ -76,7 +87,14 @@
             ? 'Click to start dictation (drag to move)'
             : 'Click-to-talk disabled (enable in menu)';
     }
-    if (cancelBtn) {
+    if (skyBtn) {
+    skyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      send('/api/options', { sky_mode: !state.sky_mode });
+    });
+  }
+
+  if (cancelBtn) {
       cancelBtn.classList.toggle('hidden', !next.can_cancel);
     }
     if (menuPanel) {
@@ -101,6 +119,10 @@
     if (badgeSingle) {
       badgeSingle.textContent = next.hide_default_bar ? 'ON' : 'OFF';
       badgeSingle.classList.toggle('on', !!next.hide_default_bar);
+    }
+    if (badgeSky) {
+      badgeSky.textContent = next.sky_mode ? 'ON' : 'OFF';
+      badgeSky.classList.toggle('on', !!next.sky_mode);
     }
     if (badgeLog) {
       badgeLog.textContent = next.logging_enabled ? 'ON' : 'OFF';
@@ -177,6 +199,13 @@
     });
   }
 
+  if (skyBtn) {
+    skyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      send('/api/options', { sky_mode: !state.sky_mode });
+    });
+  }
+
   if (cancelBtn) {
     cancelBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -221,6 +250,13 @@
   if (optSingle) {
     optSingle.addEventListener('click', () => {
       send('/api/options', { hide_default_bar: !state.hide_default_bar });
+    });
+  }
+
+  const optSky = document.getElementById('optSky');
+  if (optSky) {
+    optSky.addEventListener('click', () => {
+      send('/api/options', { sky_mode: !state.sky_mode });
     });
   }
 

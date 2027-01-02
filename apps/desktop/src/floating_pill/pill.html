@@ -38,6 +38,8 @@
         <span id="elapsedText" class="elapsed"></span>
       </button>
 
+      <button id="skyBtn" class="sky-btn" type="button" title="Toggle SkyCUA command mode (or say 'Hey Sky, ...' anytime)" aria-label="Toggle SkyCUA mode">Sky</button>
+
       <button id="cancelBtn" class="icon-btn cancel hidden" type="button" title="Cancel" aria-label="Cancel">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -73,6 +75,10 @@
       <button id="optSingle" class="menu-item" type="button">
         <span>Only 1 pill (hide default)</span>
         <span class="badge" id="badgeSingle">ON</span>
+      </button>
+      <button id="optSky" class="menu-item" type="button">
+        <span>Sky Mode (send all to SkyCUA)</span>
+        <span class="badge" id="badgeSky">OFF</span>
       </button>
       <button id="optLog" class="menu-item" type="button">
         <span>Active logs (RAM only)</span>

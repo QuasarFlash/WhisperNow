@@ -11,6 +11,7 @@ pub mod config;
 pub mod geometry;
 pub mod logs;
 pub mod providers;
+pub mod skycua;
 mod tauri_host;
 
 #[cfg(test)]
@@ -65,6 +66,7 @@ pub struct PillSnapshot {
     pub show_when_idle: bool,
     pub hide_default_bar: bool,
     pub logging_enabled: bool,
+    pub sky_mode: bool,
     pub can_cancel: bool,
     pub has_session: bool,
     pub session: Option<u64>,
@@ -302,6 +304,25 @@ impl FloatingPillController {
         self.host.push_snapshot(&snap);
     }
 
+    pub fn set_sky_mode(&self, enabled: bool) {
+        let (snap, cfg) = {
+            let mut inner = self.inner.lock().expect("floating pill lock poisoned");
+            inner.config.sky_mode = enabled;
+            (build_snapshot(&inner), inner.config.clone())
+        };
+        let _ = self.store.save(&cfg);
+        self.host.push_snapshot(&snap);
+    }
+
+    #[must_use]
+    pub fn sky_mode(&self) -> bool {
+        self.inner
+            .lock()
+            .expect("floating pill lock poisoned")
+            .config
+            .sky_mode
+    }
+
     #[must_use]
     pub fn suppresses_default_bar(&self) -> bool {
         let inner = self.inner.lock().expect("floating pill lock poisoned");
@@ -458,6 +479,7 @@ fn build_snapshot(inner: &PillInner) -> PillSnapshot {
         show_when_idle: inner.config.show_when_idle,
         hide_default_bar: inner.config.hide_default_bar,
         logging_enabled: inner.config.logging_enabled,
+        sky_mode: inner.config.sky_mode,
         can_cancel,
         has_session: session.is_some(),
         session,

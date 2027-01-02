@@ -56,6 +56,7 @@ pub(crate) struct Backend {
     microphone_access: MicrophoneAccess,
     pub(crate) local_cleanup: Arc<LocalCleanupService>,
     pub(crate) providers: Arc<crate::floating_pill::providers::ProviderRegistry>,
+    pub(crate) skycua: Arc<crate::floating_pill::skycua::SkyCuaRouter>,
 }
 
 impl Backend {

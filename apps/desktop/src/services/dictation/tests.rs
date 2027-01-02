@@ -247,6 +247,7 @@ impl Fixture {
                     loaded: None,
                 })
             }),
+            skycua: None,
         })
         .expect("dictation worker");
         Self {

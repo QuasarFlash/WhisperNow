@@ -24,7 +24,10 @@ use super::{
     settings::SavedSettings,
     state::State,
 };
-use crate::floating_pill::providers::{FileProviderStore, ProviderRegistry, ReqwestProviderProbe};
+use crate::floating_pill::{
+    providers::{FileProviderStore, ProviderRegistry, ReqwestProviderProbe},
+    skycua::{HttpSkyCuaDispatcher, SkyCuaDispatchPort, SkyCuaRouter},
+};
 
 pub(crate) struct Composition {
     pub(crate) backend: Backend,
@@ -100,6 +103,10 @@ impl Backend {
             api_keys: persistence,
             custom_providers: Some(Arc::clone(&providers)),
         });
+        let skycua = Arc::new(SkyCuaRouter::new(
+            false,
+            Arc::new(HttpSkyCuaDispatcher) as Arc<dyn SkyCuaDispatchPort>,
+        ));
         let dictation = Dictation::spawn(DictationParts {
             state: Arc::clone(&state),
             settings: Arc::clone(&settings),
@@ -110,6 +117,7 @@ impl Backend {
             cleanup,
             output: output.clone(),
             engine: Box::new(|| Box::new(SherpaAsrEngine::default())),
+            skycua: Some(Arc::clone(&skycua)),
         })?;
         Ok(Composition {
             backend: Self {
@@ -124,6 +132,7 @@ impl Backend {
                 microphone_access: MicrophoneAccess::default(),
                 local_cleanup,
                 providers,
+                skycua,
             },
             enable_autostart,
         })
