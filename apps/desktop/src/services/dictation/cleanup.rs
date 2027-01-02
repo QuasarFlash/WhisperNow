@@ -84,13 +84,32 @@ impl AiCleanup {
             );
             for (idx, target) in targets.into_iter().enumerate() {
                 let origin = target.provider.endpoint().origin();
-                let res = tauri::async_runtime::block_on(clean_up(
-                    self.service.as_ref(),
-                    deterministic_text,
-                    &CleanupTarget::Remote(target),
-                    api_key.clone(),
-                    cancellation,
-                ));
+                let res = if matches!(
+                    target.provider,
+                    whispernow_domain::RemoteProvider::Custom(_)
+                        | whispernow_domain::RemoteProvider::Ollama(_)
+                ) {
+                    tauri::async_runtime::block_on(
+                        crate::floating_pill::providers::fast_openai_cleanup(
+                            &target,
+                            api_key.as_ref(),
+                            deterministic_text,
+                            cancellation,
+                        ),
+                    )
+                    .map_err(|err| match err {
+                        whispernow_core::llm::LlmError::Cancelled => CleanupFallback::Cancelled,
+                        other => CleanupFallback::ProviderFailed(other),
+                    })
+                } else {
+                    tauri::async_runtime::block_on(clean_up(
+                        self.service.as_ref(),
+                        deterministic_text,
+                        &CleanupTarget::Remote(target),
+                        api_key.clone(),
+                        cancellation,
+                    ))
+                };
                 match res {
                     Ok(text) => {
                         tracing::info!(
